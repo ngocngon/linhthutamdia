@@ -1,6 +1,6 @@
 /* Module 06: Giao diện bàn đấu, vòng lặp lượt chơi, kéo thả thẻ & bộ đếm giờ */
 /* gpu29: trong lúc diễn một bước, bàn được vẽ theo "khung trước bước" GV (05: pvShow) cho tới khi nhịp kỹ năng bắt đầu */
-function render(){if(typeof GV!=="undefined"&&GV&&GV!==G){const g=G,v=locVeiled(g);G=GV;try{veil43(GV,()=>{render0();paintZoom();},v);}finally{G=g;}return;}veil43(G,()=>{render0();paintZoom();});}
+function render(){try{if(typeof G!=="undefined"&&G)made72(G);}catch(e){}if(typeof GV!=="undefined"&&GV&&GV!==G){const g=G,v=locVeiled(g);G=GV;try{veil43(GV,()=>{render0();paintZoom();},v);}finally{G=g;}return;}veil43(G,()=>{render0();paintZoom();});}
 /* gpu43: trước lượt 1 (LVEIL, 03) vẽ bàn như thể cả 3 chiến địa chưa lộ diện — đặt tạm rvl=false rồi trả lại ngay trong finally (không đổi luật, không lọt vào mã băm online) */
 function veil43(g,f,force){if(!(force||locVeiled(g)))return f();const sv=g.locs.map(L=>L.rvl);try{g.locs.forEach((L,i)=>{if(!(LVOPEN.g===LVEIL&&LVOPEN.g&&LVOPEN.s.has(i)))L.rvl=false;});return f();}finally{g.locs.forEach((L,i)=>{L.rvl=sv[i];});}}
 /* vá bàn đấu: so từng ô với lần vẽ trước, chỉ thay ô nào đổi */
@@ -602,13 +602,20 @@ function abState(inst){
   const none=H.filter(h=>h.k==="ab").pop();o.none=none&&none.w==="none"&&!a?none:null;
   if(inst.cr||inst.cpOf){const by=inst.by,bn=by?srcN(by):"";o.born=(inst.cpOf&&C[inst.cpOf]?`Bản sao của <b>${esc(cnm(inst.cpOf))}</b>`+(by&&by!==inst.cpOf?`, tạo bởi <b>${esc(bn)}</b>`:""):`Được tạo ra bởi <b>${esc(by?bn:"hiệu ứng không rõ nguồn")}</b>`)+(inst.cr?"":"")+".";}
   return o;}
-/* i44: các thẻ liên quan của 1 thẻ trong trận: thẻ phụ/token (LINKS) + thẻ trong nhật ký nguồn gốc (chép/dùng/biến/bản sao/tạo ra) */
+/* i72: dải "thẻ liên quan · thẻ phụ" trong trận CHỈ gồm: (1) thẻ mà CHÍNH lá này đã tạo ra trong ván (nguồn gốc cr + bu = uid lá này),
+   (2) thẻ phụ khai báo của nó (LINKS — dựng từ engine bằng tools/rel72-scan.cjs). Không còn thẻ bị chép kỹ năng / bản gốc / nguồn tạo
+   (những thông tin đó đã có ở khối kỹ năng + dòng nguồn gốc). Chỉ tính lá người xem thấy được: mọi vùng của mình, bàn đã lật + mộ của đối thủ;
+   tích luỹ theo ván nên thẻ phụ đã bị tiêu huỷ (không vào mộ) vẫn còn. */
+const MADE72=new WeakMap();
+function made72(g){if(!g||!g.hand||!g.locs)return {};let M=MADE72.get(g);if(!M){M={};MADE72.set(g,M);}
+  const me="p",see=c=>{if(c&&c.cr&&c.bu&&c.uid!==c.bu&&C[c.id]){const a=M[c.bu]||(M[c.bu]=[]);if(!a.includes(c.id))a.push(c.id);}};
+  try{for(const L of g.locs)for(const sd of ["p","a"])for(const c of L.cards[sd]||[])if(sd===me||c.rev)see(c);
+    for(const k of ["hand","deck"])for(const c of (g[k]&&g[k][me])||[])see(c);
+    for(const k of ["disc","dead"])for(const sd of ["p","a"])for(const c of (g[k]&&g[k][sd])||[])see(c);}catch(e){}
+  return M;}
 function relIds(inst){const id=inst.id,out=[];const add=x=>{if(x&&C[x]&&x!==id&&!out.includes(x))out.push(x);};
   for(const x of (typeof LINKS!=="undefined"&&LINKS[id])||[])add(x);
-  if(inst.ab&&inst.ab!==id)add(inst.ab);if(inst.abBy)add(inst.abBy.f);if(inst.cpOf)add(inst.cpOf);if(inst.tf){add(inst.tf.o);add(inst.tf.f);}
-  if(inst.cr&&inst.by&&C[inst.by])add(inst.by);
-  for(const h of inst.hist||[]){if(h.k==="use")add(h.a);else if(h.k==="ab"){add(h.a);add(h.f);}}
-  if(inst.abUse)add(inst.abUse.a);
+  const M=typeof G!=="undefined"&&G?made72(G):{};for(const x of M[inst.uid]||[])add(x);
   return out;}
 function relHTML(inst,cur){const L=relIds(inst);if(!L.length)return "";const all=[inst.id,...L];
   return `<div class="zrel"><small>${L.length} thẻ liên quan · thẻ phụ</small><div class="zrl">${all.map((x,i)=>{const d=C[x];return `<button type="button" class="zri${(cur||inst.id)===x?" on":""}" data-zalt="${i?x:""}" aria-label="Xem ${esc(d.n)}" aria-pressed="${(cur||inst.id)===x}"><span class="gc mini" style="--hc:${HC[d.h]}">${nbL(x)}${art(x)}<span class="cst">${d.c}</span><span class="pwh">${d.p}</span></span><em>${i?esc(d.n):"Thẻ này"}</em></button>`;}).join("")}</div></div>`;}
