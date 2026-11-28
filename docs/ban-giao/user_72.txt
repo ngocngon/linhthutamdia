@@ -1,0 +1,11 @@
+Gặp các lỗi sau trên bản test gpu71.
+- Không tương tác được với thẻ trên sân. Ấn vào thẻ lại hiện thông tin chiến địa
+- Thông tin chiến địa chỉ hiện khi click vào đúng ô chiến địa. không phải giao diện đặt thẻ
+- Vì không click được nên chưa test được các thẻ di chuyển có di chuyển chủ động được không
+- Hiệu ứng vứt bỏ lá bài chưa đẹp mắt. tôi cần các lá bài bị vứt bỏ phóng lớn, sau đó sẽ có hiệu ứng chém qua các lá bài bị vứt bỏ và tan biến luôn. không lưu lại gì trên màn hình
+- Màn kết thúc tổng hợp điểm quá chậm. chỉ cần hiển thị những chiến địa thắng là được rồi. người chơi tự nhận biết được. Bảng tổng kết quá chậm.
+- Ngọc Hoàng hiện chỉ kích hoạt cho 1 lá đầu tiên ở chiến địa được đặt vào. Ngọc hoàng cần kích lại toàn bộ các thẻ lật trong ô đó. Có thể lật lại hiệu ứng nếu có lá khác có chức năng x2 dạng lật....
+- Các lá có hiệu ứng trên toàn chiến địa cần phân chia lại xem là tác dụng bên phần sân mình hay sân đối thủ hay cả 2. hiện tại đang hiệu ứng ở cả 2 sân, ví dụ ngư tinh chỉ tiêu hủy lá bên mình nhưng phần sân bên kia cũng có hiệu ứng ... kiểm tra kỹ toàn bộ các lá khác
+- Với những lá vứt bỏ hoặc tiêu hủy hoặc ... trở về tay thì trở về tay luôn, không bay về mộ hoặc nhân vật rồi mới về tay bài.
+- Các thẻ chính và thẻ phụ cần liên quan với nhau chứ không phải đặt bừa bãi, thẻ phụ là thẻ được tạo ra bởi thẻ chính hoặc do thẻ chính tương tác mà tạo thành
+- Các thẻ triệu hồi của Hắc Diệm Đế đang không hoạt động đúng: triệu hồi 1 cần chạy đúng kỹ năng, sau đó sẽ xuất hiện lá triệu hồi 2 trên tay; lá triệu hồi 2 nếu đặt sẽ chạy kỹ năng và lá triệu hồi 3 xuất hiện trên tay; nếu đặt lá triệu hồi 3 thì triệu hồi 3 chạy kỹ năng rồi triệu hồi Hắc Diệm Đế lên sân sau khi đã được tăng sức mạnh từ các bước trước đó. Kiểm tra lại cơ chế này và toàn bộ các thẻ có cơ chế tương tự, nhất là các thẻ phụ hoặc các thẻ bài phép (bị trục xuất ngay khi thực hiện kỹ năng, không xuất hiện trên sân).

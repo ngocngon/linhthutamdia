@@ -1,0 +1,8 @@
+Khắc phục các lỗi:
+a. Vẫn còn lỗi chạm vào chiến địa không hiển thị thông tin chiến địa ( bao gồm hình ảnh thu nhỏ, số điểm tách động, thẻ nào đang đặt). Khi chiến địa xuất hiện thì đang bị lỗi mất khung chiến địa ở giao diện.
+b. Bị bỏ qua lời thoại hoặc hoạt ảnh ( bỏ chức năng ấn vào màn hình để bỏ qua hoạt ảnh, sẽ có một nút riêng bỏ qua hoạt ảnh nếu hoạt ảnh > 60s)
+c. Làm lại các giao diện ra chiêu của các thẻ S5 có chức năng tới toàn thẻ khác hoặc toàn bản đồ, giao diện của Tiểu trạng nguyên đang rất đẹp về UX kỹ năng thi triển, người dùng dễ tiếp cận và biết thẻ đó hoạt động ra sao.
+d. Các thẻ vứt bỏ hoặc tiêu hủy cần làm hoạt ảnh rõ ràng hơn ( tăng hoạt ảnh, tăng độ nhận diện, hiệu ứng âm thanh riêng biệt cho các lá). Vứt bỏ cần phóng lớn các lá vứt bỏ ở giữa màn hình để nhận biết. Tiêu hủy thì cần làm hiệu ứng rõ ràng hơn cho các lá.
+e. Các lá bài triệu hồi hiện tại cần triệu hồi các lá xuống sân thì mới bắt đầu chạy hiệu ứng. Hiện tại tôi gặp tình trạng là triệu hồi lập tức chạy hiệu ứng, cho nên chưa biết lá nào được đặt xuống, hiệu ứng chồng chéo gây giật lag.
+f. Tính điểm cuối trận và kết trận quá nhanh, nhạc cuối trận lúc thông báo chiến thắng và thua chưa phù hợp ( cần đọc Victory hoặc Lose..) có thể sử dụng elevenlabs để tạo giọng.
+g. Tối ưu giảm giật lag. Nhưng không được giảm chất lượng hình ảnh và vfx. Hãy tìm cách khắc phục.

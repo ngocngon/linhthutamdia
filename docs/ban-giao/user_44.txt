@@ -1,0 +1,52 @@
+1. lá hải kỵ khi buff cho thẻ khác không ghi vào thông tin thẻ đó
+2. Thẻ Quyền Sư máu và các thẻ tương tự. Lấy sức mạnh (hoặc tăng sức mạnh) cho thẻ trên cùng hoặc thẻ trong bộ bài đối phương thì không cần hiển thị lá bài. chỉ cần hiển thị mặt lưng của bộ thẻ thôi. ( thẻ đối thủ hoặc thẻ của mình)
+3. Thẻ phán quan trời và các thẻ tương tự nếu thêm thẻ vào bộ bài của mình thì chỉ người được thêm thẻ mới thấy thẻ được thêm.(hiện tại tôi đang không rõ là đối phương có thấy không)
+4. Làm lại hiệu ứng của toàn bộ các thẻ có hiệu ứng vứt bỏ, hoặc thẻ bị vứt bỏ có hiệu ứng quay trở lại trên tay hoặc bay tới chiến địa sao cho đẹp mắt hơn. 
+Làm demo tương tự như các phiên trước để trọn
+5. Các thẻ triệu hồi của Hắc Diệm Đế hiệu không hoạt động đúng logic
+6. Cương thi nuốt sao cần có chức năng đánh dấu 6 lá bài bị biến đổi trong bộ bài , trên tay để người chơi biết( có VFX riêng để nhận biết, VFX cần to rõ ràng)
+Các thẻ chỉ biến đổi khi Cương thi nuốt sao được ra sân và lật bài ( biến đổi cả thẻ được đánh dấu đã đặt trên sân và trên tay bài) - Mang sức mạnh hiện tại của Cương Thi Nuốt Sao khi lật
+7. Cự Long Cổ cần có VFX riêng khi lấy sức mạnh của đối phương
+8.Tiểu khổng lồ hiện tại đang không rõ là sao chép lá nào thông thông tin
+9. Gã hái sao khi có trong bộ bài. Chưa thể hiên đúng lá được chọn để đánh dấu chiến địa giúp tăng sức mạnh. 
+Ngoài ra địa điểm được tăng sức mạnh cần được đánh dấu bằng VFX to đẹp
+10. Toàn bộ các thẻ được tạo ra từ bất kỳ nguồn nào đều cần được đánh dấu cụ thể, hiện tại đang gặp lỗi thẻ Càn Khuôn Khai Quang không được tính là thẻ tạo . Hãy rà soát toàn bộ các trường hợp khác
+11. Các thẻ được triệu hồi về từ bất kỳ nguồn nào đều phải chạy các hiệu ứng của nó tương tự như vừa lật thẻ. ( hồi sinh, triệu hồi, kéo thẻ xuống sân, đặt thẻ...)
+12. Các thẻ cuối lượt cần làm lại hiệu ứng vì chúng có nhiều dạng khác nhau : như tăng, giảm chỉ số, tăng giảm năng lượng, thay đổi kỹ năng, hoặc biến đổi....
+13. Rồng bất tử cần luôn luôn đếm đúng các lượt ra 2 thẻ bài để tính điểm
+14. Ly gián ma nữ chưa lấy được kỹ năng của thẻ mạnh nhất trên tay bài đối thủ.
+15. Các lá bài có chức năng đặt 1 thẻ từ tay lên sân đấu cần có VFX cụ thể thể hiện việc lấy thẻ từ tay đặt vào ( nếu chức năng là copy thẻ thì hãy hiển thị copy rồi đặt vào, lá trên tay không giảm nếu copy)
+16. Chúa mặt trời cần có cơ chế nhận biết số lượng chưa sử dụng hết mana để tính điểm hiệu ứng được cộng vào ( có thể chủ động rà soát toàn bộ các thẻ có chức năng hiệu ứng tương tự)
+17. Lá Vua Thời gian - Tướng loạn trí... ( hoặc các lá tương tự) nếu chạy hiệu ứng của thẻ nào cũng cần chạy VFX cụ thể của thẻ đó. phần thông tin thẻ cũng phải hiển thị thông số
+18. Thông tin thẻ trong trận cung  cần xem được các thẻ phụ đi kèm khi cần kiểm tra
+19. Thây ma ánh sao cần tiêu diệt thẻ ở đúng địa điểm được lật
+20. Lá đầu bay ( hoặc các lá tương tự )
+khi bị tiêu hủy hoặc vứt bỏ nếu có hiệu ứng tăng giảm chỉ số cho đối thủ hoặc người chơi thì cần có VFX cụ thể để nhận dạng
+21. Các thẻ kích hoạt cần có dấu hiệu nhân biết đã kích hoạt chưa - hoặc chưa kích hoạt để người dùng nắm bắt 
+22. Thẻ nhện non chưa công lực chiến cho thẻ lượt sau khi được kích hoạt kỹ năng
+23. Từ bây giờ thông tin thẻ trong trận cần đầy đủ toàn bộ thông tin sau nếu có: Tạo từ nguồn nào
+Tăng giảm năng lượng hoặc tăng giảm sức mạnh từ đâu không được ghi chung chung : "Một hiệu ứng trong trận"
+24. Các thẻ có chức năng di chuyển đến địa điểm khác thì người dùng có thể kéo thẻ đó đến đúng vị trí đó ( từ các thẻ di chuyển thụ động, ngẫu nhiên)
+Hoặc ở trong chiến địa có Bà quay tơ
+25. Cần phân biệt rõ thẻ phép với các thẻ khác ( thẻ phép biến mất sau khi đặt trên sân, thẻ pháp không nhân tăng giảm sức mạnh, có thể nhận tăng giảm năng lượng)
+26. Nụ hôn độc (thẻ thêm) chưa bị tiêu hủy khi lất đầy chiến địa
+27. Thẻ cậu thợ khéo chưa cộng năng lượng nếu thẻ Bát túc giáp hợp thể. kiểm tra lại ( các thẻ nếu có khả năng phụ thuộc vào thẻ thêm cũng cần được kiểm tra lại hết xem đã hoạt động đúng logic chưa)
+28. Thẻ Đồng Trảo chưa đếm số thẻ bị tiêu hủy lên cộng dồn chưa đúng điểm sức mạnh
+29. Giáp trừng phạt chưa đánh dấu chiến địa ( hãy rà soát lại toàn bộ các thẻ có chức năng đánh dấu, theo dõi... chiến địa hoặc nhân vật cần hiển thị rõ ràng bằng VFX nổi bật)
+30. Hắc thuật sĩ cần hiển thị là đã chép thẻ nào
+31. Thẻ lôi quang tiên chưa đánh dấu thẻ tiếp theo 
+32. Các thẻ được kích hoạt bất kỳ hiệu ứng nào trên tay bài đều cần có VFX riêng bao phủ ( ví dụ rút nhanh...)
+33. Thẻ thiện xạ cần ra 2 mui tên khác nhau
+34. Thư sinh hóa cuồng hiện đã có tỷ lệ biến hình 33% chưa
+35. Thẻ tiêu long chưa có VFX trừ điểm đối thủ
+36. Thẻ Virut cơ giới sau khi lây nhiễm cho thẻ khác. các thẻ khác cần có hào quang VFX riêng để nhận dạng ( xanh lá hình virut chẳng hạn)
+37. Thẻ ngọn đuốc sống khi lấp đầy thì nhân đôi sức mạnh tính cả điểm gốc
+38. Thẻ Phá Sơn nếu trên sân thì thẻ 1 và 6 năng lượng được nhận VFX chiếc khiên
+39. Thẻ thần đồng luôn học được kỹ năng của thẻ hàng trước  kể cả không có cũng ghi thông tin vào 
+40. Thẻ ảo thuật sư hiện không có nút kích hoạt . hãy kiểm tra cơ chế của thẻ này
+41. Thẻ chiến thần khi so sánh chỉ cần hiển thị số điểm 3 lá đầu của 2 bên trên màn hình là được. nếu thỏa mã thì cộng điểm
+42. Hồng nữ tinh quái cần chọn 3 lần ngãu nhiên ramdon trong các lá trên tay. Hiện tại chỉ chọn 1 lá
+43. Phù thủy trẻ cần có dấu hiệu nhân biết phát sáng trên tay bài nếu vẫn thảo mãn điều kiện kích hoạt kỹ năng. nếu không tắt hiệu ứng ( áp dụng cho toàn bộ thử lật nếu có điều kiện khác)
+44. Thẻ sầu lão chỉ có tác dụng lên các thẻ có chức năng lật. nếu không thì không tiêu hủy
+45. Tiến hành rà soát các thẻ khác còn lại cho tôi từ những logic và kinh nghiệm đã rút ra từ 44 nhận xét trên của tôi. 
+=> Đưa ra bảng audit để tôi kiểm tra rà soát của bạn trước
