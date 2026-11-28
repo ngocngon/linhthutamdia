@@ -837,31 +837,13 @@ function renderProfile(){renderAcc();
 /* ---- đồng hồ lượt 90s & dây cháy Marvel Snap (chỉ cập nhật chữ mỗi giây để nhẹ DOM) ---- */
 let _tPrevKey="",_tBW=0;addEventListener("resize",()=>{_tBW=0;},{passive:true});
 function resetTimer(armed){tLeft=TURN_SEC;tArmed=armed;tLast=0;tBeep=0;_tPrevKey="";paintTimer();}
-/* gpu72 (mục g): dây cháy đồng hồ lượt. Trước: cứ 0,1 s ghi transform mới + chuyển tiếp CSS 0,1 s -> mỗi lần là một chuyển tiếp mới phải
-   khởi động ở luồng chính => trình duyệt dựng khung luồng chính GẦN NHƯ MỌI KHUNG suốt lượt của người chơi (tính lại style mọi hoạt ảnh,
-   commit) đúng lúc người chơi kéo thẻ. Nay khi đồng hồ chạy: MỘT hoạt ảnh tuyến tính trên compositor từ vị trí hiện tại về 0 trong đúng số
-   giây còn lại (hình y như cũ: thanh co đều, đốm lửa trượt đều); chỉ dựng lại khi lệch (cộng giờ, dừng/mở bảng, đổi cỡ màn). */
-let _tA=null;
-function tAnimStop(fill,sp){if(!_tA)return;const a=_tA;_tA=null;
-  for(const el of [fill,sp]){if(!el)continue;el.style.transition="none";}
-  try{a.f.cancel();}catch(e){}try{a.s.cancel();}catch(e){}
-  requestAnimationFrame(()=>requestAnimationFrame(()=>{if(_tA)return;for(const el of [fill,sp])if(el)el.style.transition="";}));}
-function tAnimOk(prog){if(!_tA||_tA.bw!==_tBW||_tA.spd!==SPD)return false;const p=_tA.p0-(performance.now()-_tA.t0)/1000/TURN_SEC;return Math.abs(Math.max(0,p)-prog)<.006;}/* không gọi API hoạt ảnh mỗi nhịp (tự tính theo đồng hồ) */
-function tAnimStart(fill,sp,prog){if(_tA){try{_tA.f.cancel();}catch(e){}try{_tA.s.cancel();}catch(e){}}
-  const fs=`scaleX(${prog.toFixed(4)})`,tx=`translateX(${(prog*_tBW).toFixed(1)}px)`;fill.style.transition="none";sp.style.transition="none";fill.style.transform=fs;sp.style.transform=tx;
-  const d=Math.max(1,tLeft*1000)/((typeof SPD==="number"&&SPD>0)?SPD:1),o={duration:d,easing:"linear",fill:"forwards"};/* 05 nhân mọi WAAPI với SPD -> chia trước để chạy đúng giây thật */
-  _tA={p0:prog,bw:_tBW,spd:SPD,t0:performance.now(),f:fill.animate([{transform:fs},{transform:"scaleX(0)"}],o),s:sp.animate([{transform:tx},{transform:"translateX(0px)"}],o)};}
-function tFreeze(){if(!_tA||!G)return;const bar=$("tbar");tAnimStop($("tfill"),bar&&bar._sp);_tPrevKey="";paintTimer();}
-function paintTimer(tick){
+function paintTimer(){
   if(!G)return;
   const play=playing(),bar=$("tbar"),prog=play?Math.max(0,Math.min(1,tLeft/TURN_SEC)):0,pStr=prog.toFixed(4);
-  const fill=$("tfill");
+  const fill=$("tfill"),fs=`scaleX(${pStr})`;if(fill.style.transform!==fs)fill.style.transform=fs;
   /* gpu20: đốm lửa dây cháy đi bằng transform (không tính lại bố cục mỗi 0,1 giây) */
-  let sp=bar._sp;if(!sp||!sp.isConnected){sp=bar._sp=document.createElement("i");sp.id="tspark";sp.setAttribute("aria-hidden","true");sp.appendChild(document.createElement("b"));bar.appendChild(sp);_tBW=0;if(_tA){try{_tA.s.cancel();}catch(e){}_tA.bw=-1;}}
-  if(!_tBW)_tBW=bar.clientWidth;
-  const live=play&&tArmed&&prog>0&&(tick===true||!!_tA)&&typeof fill.animate==="function";
-  if(live){if(!tAnimOk(prog))tAnimStart(fill,sp,prog);}
-  else{tAnimStop(fill,sp);const fs=`scaleX(${pStr})`;if(fill.style.transform!==fs)fill.style.transform=fs;const tx=`translateX(${(prog*_tBW).toFixed(1)}px)`;if(sp.style.transform!==tx)sp.style.transform=tx;}
+  let sp=bar._sp;if(!sp||!sp.isConnected){sp=bar._sp=document.createElement("i");sp.id="tspark";sp.setAttribute("aria-hidden","true");sp.appendChild(document.createElement("b"));bar.appendChild(sp);_tBW=0;}
+  if(!_tBW)_tBW=bar.clientWidth;const tx=`translateX(${(prog*_tBW).toFixed(1)}px)`;if(sp.style.transform!==tx)sp.style.transform=tx;
   const sec=Math.max(0,Math.ceil(tLeft)),low=play&&tArmed&&sec<=15,idle=!play||!tArmed;
   const key=`${play?1:0}|${idle?1:0}|${low?1:0}|${G.turn}|${sec}`;
   if(key===_tPrevKey)return;
@@ -874,8 +856,8 @@ function paintTimer(tick){
   }
 }
 function tickTimer(){
-  if(G&&G.online&&OL.sub){tLast=0;tFreeze();if(!OL.locked)$("endSub").textContent="Chạm để hoàn tác";return;}
-  if(!G||!playing()||!tArmed||document.querySelector(".ov.on,#lobby.on")){tLast=0;tFreeze();return;}
+  if(G&&G.online&&OL.sub){tLast=0;if(!OL.locked)$("endSub").textContent="Chạm để hoàn tác";return;}
+  if(!G||!playing()||!tArmed||document.querySelector(".ov.on,#lobby.on")){tLast=0;return;}
   const now=performance.now();if(tLast)tLeft-=(now-tLast)/1000;tLast=now;
   if(tLeft<=0){
     G.cnt.missed=(G.cnt.missed||0)+1;SFX.play("timeout");
@@ -884,7 +866,7 @@ function tickTimer(){
     endTurnUI(true);return;
   }
   const sec=Math.ceil(tLeft);if(sec<=10&&sec!==tBeep){tBeep=sec;SFX.play("tick");}
-  paintTimer(true);
+  paintTimer();
 }
 setInterval(tickTimer,100);
 let pilesSide="p";
