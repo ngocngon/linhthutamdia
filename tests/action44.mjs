@@ -44,7 +44,7 @@ await page.addInitScript(() => {
   const mo = () => new MutationObserver(ms => { for (const m of ms) for (const n of m.addedNodes) if (n.nodeType === 1 && n.classList && n.classList.contains("t29")) window.__t29.push(n.querySelector(".dkp") ? "back" : n.querySelector(".fxface") ? "face" : "other"); }).observe(document.body, { childList: true, subtree: true });
   if (document.body) mo(); else document.addEventListener("DOMContentLoaded", mo);
 });
-const LEAK = [".acp", ".acf", ".actag", ".acpile", ".acvs", ".fxg.acd", ".fxg.acgh", ".sgp", ".sgx", ".sgsoul", ".sga", ".dkp", ".hxsoul"];
+const LEAK = [".ds-sl", ".ds-bl", ".acp", ".acf", ".actag", ".acpile", ".acvs", ".fxg.acd", ".fxg.acgh", ".sgp", ".sgx", ".sgsoul", ".sga", ".dkp", ".hxsoul"];
 /* cảnh: own/foe [id, làn, bonus], hand [id, làn đặt], extraHand, disc (Mộ), eot (thẻ được chạy Cuối Lượt), js (dàn thêm) */
 const SC = [
   { name: "Cự Long Cổ (7)", turn: 4, own: [["tunguyennu", 1]], foe: [["thachquai", 1, 3]], hand: [["culongco", 1]],
@@ -72,13 +72,15 @@ const SC = [
   { name: "Quái Đầu To vứt cả tay (4 + 20)", turn: 4, foe: [["thachquai", 0], ["thachquai", 1]], own: [["tunguyennu", 2]], hand: [["dauto", 1]], extraHand: ["matthevuong", "bayong", "cotnu", "dathuongnu"],
     chk: (r, u) => {
       const ex = u.extra, d = r.t.filter(x => x.k === "disc").map(x => x.uid);
-      ok(ex.every(x => d.includes(x)), "vứt bỏ: đủ 4 lá nhấc khỏi tay + cháy");
-      ok(ex.every(x => r.t.some(y => y.k === "disc:grave" && y.uid === x)), "vứt bỏ: 4 hồn vào Mộ");
-      ok(r.t.some(x => x.k === "disc:land" && x.uid === ex[0] && x.to === "hand"), "Thuỷ Tinh: từ Mộ bay về tay");
-      ok(r.t.filter(x => x.k === "disc:land" && x.to === "hand" && x.uid !== ex[0]).length === 2, "Đàn Ong Vàng: 2 bản sao từ Mộ vào tay");
+      ok(ex.every(x => d.includes(x)), "vứt bỏ: đủ 4 lá nhấc khỏi tay, phóng lớn giữa màn");
+      ok(ex.slice(1).every(x => r.t.some(y => y.k === "disc:cut" && y.uid === x) && r.t.some(y => y.k === "disc:gone" && y.uid === x)), "vứt bỏ (gpu72): 3 lá bị chém rồi tan hết");
+      ok(r.t.filter(x => x.k === "disc:slash").length === 1, "vứt bỏ (gpu72): một nhát chém cho cả hàng");
+      ok(!r.t.some(x => x.k === "disc:grave"), "vứt bỏ (gpu72): không bay vào Mộ");
+      ok(r.t.some(x => x.k === "disc:home" && x.uid === ex[0]) && r.t.some(x => x.k === "disc:land" && x.uid === ex[0] && x.to === "hand") && !r.t.some(x => x.k === "disc:cut" && x.uid === ex[0]), "Thuỷ Tinh: không bị chém, bay thẳng về tay");
+      ok(r.t.filter(x => x.k === "disc:land" && x.to === "hand" && x.uid !== ex[0]).length === 2, "Đàn Ong Vàng: 2 bản sao vào tay (từ chỗ lá tan)");
       ok(r.t.some(x => x.k === "disc:land" && x.uid === ex[3] && x.to === "board"), "Dạ Thương: từ Mộ nhảy tới chiến địa");
-      const gi = r.t.findIndex(x => x.k === "disc:grave" && x.uid === ex[2]), ri = r.t.findIndex(x => x.k === "react" && x.uid === ex[2]);
-      ok(gi >= 0 && ri > gi, "Bạch Cốt Yêu: phản ứng −7 diễn SAU khi lá vào Mộ");
+      const gi = r.t.findIndex(x => x.k === "disc:gone" && x.uid === ex[2]), ri = r.t.findIndex(x => x.k === "react" && x.uid === ex[2]);
+      ok(gi >= 0 && ri > gi, "Bạch Cốt Yêu: phản ứng −7 diễn SAU khi lá bị chém tan");
     } },
   { name: "Ma Tốc đưa lá vứt bỏ lên bàn (4)", turn: 4, disc: ["kiemsu"], hand: [["matoc", 1]],
     chk: (r) => { ok(r.t.some(x => x.k === "disc:ret") && r.t.some(x => x.k === "disc:land" && x.to === "board"), "Ma Tốc: lá bay từ Mộ ra chiến địa"); } },

@@ -139,6 +139,9 @@ body.rm .mo-g,body.rm .mo-dim{display:none!important}`;
     tap("d", { uid, id, el });
     if (typeof reduced !== "undefined" && reduced) { snd("d", id, el); tap("d:end", { uid, fast: 1 }); return true; }
     if (ff()) { snd("d", id, el); tap("d:end", { uid, fast: 1 }); return false; } /* tua lượt (> 60 s): màn huỷ cũ, nhanh */
+    /* gpu72: lá bị huỷ nhưng TRỞ LẠI TAY (Đầu Bay, Linh Bất Tử, Nanh Kiếm… / cờ ret:"hand" của engine): không vỡ, không lên Mộ, không bay qua nhân vật —
+       bay thẳng từ ô đang đứng về đúng chỗ của nó trên tay */
+    if (backHand(uid, r, o)) return homeD(r, uid, id, S);
     const w = r.w || 52, h = r.h || 72, x = r.x, y = r.y, lite = isLite() || ff();
     const j = job(T.END + 200);
     try { holdFx(T.END + 120); } catch (e) {}
@@ -204,6 +207,53 @@ body.rm .mo-g,body.rm .mo-dim{display:none!important}`;
     j.at(T.END, () => { tap("d:end", { uid }); j.fin(false); });
     return true;
   };
+  /* lá vừa bị huỷ đang nằm trên tay (trạng thái cuối của engine) hoặc sự kiện huỷ mang cờ về tay */
+  function backHand(uid, r, o) {
+    if (!uid) return false;
+    if ((o && (o.ret === "hand" || o.skipMo)) || r.ret === "hand" || r.skipMo) return true;
+    try { const L = EVA || (G && G.evs) || []; if (L.some((e) => e.uid === uid && e.k === "destroy" && (e.ret === "hand" || e.skipMo))) return true; } catch (e) {}
+    try { return !!(G && E.SIDES.some((s) => G.hand[s].some((c) => c.uid === uid))); } catch (e) { return false; }
+  }
+  MO.backHand = backHand;
+  const HOME = { LIFT: 180, FLY: 520 };
+  MO.HOME = HOME;
+  const HOMEU = new Map(); /* uid đang bay về tay -> mốc đáp (performance.now) */
+  /* ms gốc còn lại tới lúc lá đang bay về tay đáp (0 nếu không bay) — phản ứng "Khi Bị Tiêu Huỷ" của lá đó chờ tới mốc này (18-act mục 20) */
+  MO.homeLeft = (uid) => { const t = HOMEU.get(uid); return t ? Math.max(0, (t - performance.now()) / SPD) : 0; };
+  function homeD(r, uid, id, S) {
+    let side = "p";
+    try { for (const s of E.SIDES) if (G.hand[s].some((c) => c.uid === uid)) side = s; } catch (e) {}
+    const mine = side === "p", AC = W.ACT44, w = r.w || 52, x = r.x, y = r.y;
+    if (mine && AC && AC.hideHand) AC.hideHand(uid);
+    const j = job(HOME.LIFT + HOME.FLY + 200);
+    j.fins.push((fast) => { if (fast && mine && AC && AC.showHand) AC.showHand(uid); });
+    try { holdFx(HOME.LIFT + HOME.FLY + 120); } catch (e) {}
+    const g = j.add(ghost(r, r.html, "mo-g"));
+    HOMEU.set(uid, performance.now() + (HOME.LIFT + HOME.FLY) * SPD);
+    j.fins.push(() => HOMEU.delete(uid));
+    tap("d:home", { uid, side });
+    /* trúng đòn huỷ: loé đỏ ngắn tại ô rồi nhấc lên */
+    try { g.animate([{ transform: "none", filter: "none" }, { transform: "translate(-2px,-2px) rotate(-2deg) scale(1.04)", filter: "brightness(1.6) saturate(.6)", offset: 0.35 }, { transform: "translateY(-8px) scale(1.08)", filter: `brightness(1.35) drop-shadow(0 0 8px ${S.c})` }], { duration: HOME.LIFT * SPD, easing: "ease-out", fill: "both" }); } catch (e) {}
+    ring(x, y, "#ff4d5e", w * 1.1, 0.3, 0.8);
+    j.at(HOME.LIFT, () => {
+      const el = mine ? document.querySelector(`#hand [data-hc="${uid}"]`) : null, b = el ? el.getBoundingClientRect() : null;
+      let tq = b && b.width ? { x: b.left + b.width / 2, y: b.top + b.height / 2, w: b.width } : null;
+      if (!tq) { try { tq = zpt(mine ? "hand" : "avFoe"); } catch (e) {} }
+      if (!tq) tq = { x: innerWidth / 2, y: mine ? innerHeight - 70 : 70, w: 46 };
+      const dx = tq.x - x, dy = tq.y - y, s1 = clamp((tq.w || 46) / w, 0.3, 1.6);
+      try { g.animate([{ transform: "translateY(-8px) scale(1.08)", opacity: 1 }, { transform: `translate(${(dx * 0.45).toFixed(1)}px,${(dy * 0.45 - 40).toFixed(1)}px) scale(${((1.08 + s1) / 2).toFixed(3)})`, opacity: 1, offset: 0.5 }, { transform: `translate(${dx.toFixed(1)}px,${dy.toFixed(1)}px) scale(${s1.toFixed(3)})`, opacity: mine ? 1 : 0.15 }], { duration: HOME.FLY * SPD, easing: "cubic-bezier(.45,0,.3,1)", fill: "forwards" }); } catch (e) {}
+      try { FX.comet(x, y, tq.x, tq.y, S.c2 || "#ffd6f0"); } catch (e) {}
+      try { SFX.fam("bounce", { el: id ? elId(id) : null }); } catch (e) {}
+    });
+    j.at(HOME.LIFT + HOME.FLY, () => {
+      g.style.visibility = "hidden";
+      if (mine && AC && AC.showHand) AC.showHand(uid, S.c);
+      tap("d:land", { uid, to: "hand" });
+      tap("d:end", { uid, home: 1 });
+      j.fin(false);
+    });
+    return true;
+  }
   MO.destroyUid = function (uid, o) { const el = document.querySelector(`#board [data-mc="${uid}"]`); if (!el) return false; const b = el.getBoundingClientRect(); return MO.destroy({ x: b.left + b.width / 2, y: b.top + b.height / 2, w: b.width, h: b.height, html: cleanCloneHTML(el), uid }, o); };
 
   /* thay mọi CFX.destroy (05/08) — HX-03 (16-hx.js) nhường cho MO khi MO có mặt */

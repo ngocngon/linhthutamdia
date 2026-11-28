@@ -707,3 +707,8 @@ body .uc5 .uc-tap{bottom:calc(var(--bar-b,78px) + 12px);left:0;right:0;width:max
 .es-tally.w-p.done{border-color:rgba(255,214,90,.9)}.es-tally.w-p u,.es-tally.w-p.done .me{color:#ffe07a}
 .es-tally.w-a.done{border-color:rgba(255,107,138,.9)}.es-tally.w-a u,.es-tally.w-a.done .op{color:#ff8fa8}
 .es-tally.done:not(.w-d) em:not(.win){opacity:.7}
+/* gpu72: kết trận — dấu triện "THẮNG" trên nửa chiến địa của bên thắng (thay bảng đếm tổng từng chiến địa) */
+.es-stamp{z-index:29;transform:translate(-50%,-50%) rotate(-12deg);opacity:0;padding:4px 12px 5px;border-radius:8px;border:2.5px solid currentColor;
+  background:rgba(8,6,26,.55);box-shadow:0 0 0 1px rgba(0,0,0,.35),0 0 18px -2px currentColor,inset 0 0 10px -2px currentColor}
+.es-stamp b{display:block;font-family:var(--f-display);font-style:italic;font-weight:900;font-size:clamp(15px,4.6vw,21px);line-height:1;letter-spacing:.1em;text-shadow:0 2px 0 rgba(0,0,0,.55)}
+.es-stamp.me{color:#ffd65a}.es-stamp.op{color:#ff6b8a}
