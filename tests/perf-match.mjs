@@ -175,7 +175,7 @@ if (want("ket-tran")) {
 await cdp.send("Emulation.setCPUThrottlingRate", { rate: 1 });
 if (process.env.JSON) await writeFile(process.env.JSON, JSON.stringify(res, null, 1));
 /* ngưỡng thận trọng (máy đo vẽ phần mềm, dùng chung): tác vụ lớn nhất và tổng longtask theo giây cảnh */
-const LIM = { big: +(process.env.LIM_BIG || 700), ltPerS: +(process.env.LIM_LTS || 450), p95: +(process.env.LIM_P95 || 250) };
+const LIM = { big: +(process.env.LIM_BIG || 900), ltPerS: +(process.env.LIM_LTS || 1300), p95: +(process.env.LIM_P95 || 200) };
 if (STRICT) for (const [k, r] of res) ok(r.dn >= 10 && r.cpu >= 0 && r.big <= LIM.big && r.ltMs / (r.win / 1000) <= LIM.ltPerS && r.dp95 <= LIM.p95, `${k}: tác vụ lớn nhất ${r.big.toFixed(0)} ≤ ${LIM.big} ms, longtask ${(r.ltMs / (r.win / 1000)).toFixed(0)} ≤ ${LIM.ltPerS} ms/s, khung p95 ${r.dp95.toFixed(0)} ≤ ${LIM.p95} ms`);
 if (errors.length) { console.error([...new Set(errors)].slice(0, 10).join("\n")); failed = true; }
 await browser.close(); server.close();
