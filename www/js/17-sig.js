@@ -970,7 +970,8 @@
     kind: "on", pw: 1, T: 820, dur: 1400,
     run(P, j, total) {
       const a = srcPt(P), w = P.q0 ? P.q0.w : 60, sz = PS(P, 1.95), gd = "#ffc94a";
-      const up = { x: a.x, y: a.y - sz * 0.22 }, lr = laneRect(P.li), R = lr ? Math.max(lr.w, lr.h * 0.5) : 160;
+      /* e72: Thần Trống Đồng chỉ nhân đôi tổng sức mạnh PHÍA MÌNH -> vòng sáng cỡ theo khung phía đó (.side), không phủ phía đối thủ */
+      const up = { x: a.x, y: a.y - sz * 0.22 }, lr = rc(document.querySelector(`#board [data-lane="${P.li}"] > .side.${P.side === "p" ? "me" : "opp"}`)) || laneRect(P.li), R = lr ? Math.min(lr.w * 0.5, lr.h * 0.45) : 90;
       const d = j.add(prop(P, a.x, a.y, sz));
       const k = appear(P, j, d, a, 1, total);
       k.push({ t: 320, x: up.x, y: up.y, s: 1 });

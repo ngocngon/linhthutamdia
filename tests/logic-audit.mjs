@@ -444,6 +444,168 @@ test("[audit45] bất biến 80 ván ngẫu nhiên: thẻ tạo luôn có cr+by;
   eq([...bad].join(" | "), ""); ok(nc > 100, "quá ít thẻ tạo để kiểm: " + nc);
 });
 
+/* ---------------- e72: Ngọc Hoàng · phạm vi diện rộng · Nghi thức Hắc Diệm Đế · thẻ phép · về tay thẳng ---------------- */
+const repOf = (G, by) => G.evs.filter(e => e.k === "skill" && e.rep && e.by === by);
+test("[e72] Ngọc Hoàng kích lại Lật của CẢ 3 thẻ tại đây (mỗi thẻ 1 sự kiện skill rep, nguồn đúng thẻ)", () => {
+  const G = setup(4); for (let k = 0; k < 12; k++) inDeck(G, "p", "da");
+  const a = onBoard(G, "p", "dahon", 0), b = onBoard(G, "p", "dahon", 0), c = onBoard(G, "p", "thaphoan", 0), o = inHand(G, "p", "phuthan");
+  play(G, "p", o, 0);
+  const r = repOf(G, o.uid); eq(r.map(e => e.uid).join(","), [a, b, c].map(x => x.uid).join(","), "thứ tự/đủ 3 thẻ");
+  eq(G.hand.p.length, 2, "2 Đá Hồn rút 2 thẻ"); eq(a.bonus + b.bonus + o.bonus, 1, "Càn Khôn Quyển chạy lại: +1 cho 1 thẻ khác");
+  const rp = G.evs.filter(e => e.k === "rpick" && e.src); ok(rp.every(e => e.src !== o.uid || false) || !rp.length, "hiệu ứng mang nguồn là thẻ được kích lại, không phải Ngọc Hoàng");
+});
+for (const [dbl, n, r0] of [["thuthu", 4, 2], ["datamtri", 4, 2], ["phiungtre", 2, 1]]) test("[e72] Ngọc Hoàng + " + dbl + " (x2 Lật): Đá Hồn (1 năng lượng) được kích lại " + n + " lần" + (r0 === 2 ? " (2 lần Ngọc Hoàng × 2)" : " (Phi Ưng Trẻ chỉ nhân đôi thẻ 1 năng lượng: Ngọc Hoàng 1 lần, Đá Hồn × 2)"), () => {
+  const G = setup(5); for (let k = 0; k < 12; k++) inDeck(G, "p", "da");
+  const d = onBoard(G, "p", "dahon", 0); onBoard(G, "p", dbl, 0); const o = inHand(G, "p", "phuthan");
+  play(G, "p", o, 0);
+  const r = repOf(G, o.uid); eq(r.length, r0, "số lượt Ngọc Hoàng kích"); eq(r.reduce((s, e) => s + e.n, 0), n, "tổng số lần chạy");
+  eq(G.hand.p.length, n, "Đá Hồn rút " + n + " thẻ");
+});
+test("[e72] Ngọc Hoàng không kích Ngọc Hoàng khác / thẻ bị xoá kỹ năng; không lặp vô hạn với Sầu Lão", () => {
+  const G = setup(6); for (let k = 0; k < 12; k++) inDeck(G, "p", "da");
+  const o2 = onBoard(G, "p", "phuthan", 0), s = onBoard(G, "p", "dahon", 0); s.sil = true; const d = onBoard(G, "p", "dahon", 0), o = inHand(G, "p", "phuthan");
+  play(G, "p", o, 0);
+  eq(repOf(G, o.uid).map(e => e.uid).join(","), String(d.uid), "chỉ Đá Hồn còn kỹ năng"); eq(G.hand.p.length, 1);
+  const G2 = setup(7); for (let k = 0; k < 12; k++) inDeck(G2, "p", "da");
+  onBoard(G2, "p", "sautham", 1); onBoard(G2, "p", "dahon", 1); onBoard(G2, "p", "thuthu", 1); const o3 = inHand(G2, "p", "phuthan");
+  play(G2, "p", o3, 1); ok(G2.evs.length < 400, "số sự kiện hữu hạn: " + G2.evs.length);
+});
+
+/* phạm vi diện rộng: mỗi thẻ own/foe trong LT.AREA -> chỉ thẻ đúng phía bị tác động (trạng thái engine + sự kiện "area" us/ps) */
+const FILL = ["thachquai", "docnhan", "chanthu", "taymaynu"];
+function areaBoard(seed) {
+  const G = setup(seed), fill = (s, li, n) => { for (let k = 0; k < n; k++) onBoard(G, s, FILL[(k + li + (s === "a" ? 1 : 0)) % 4], li); };
+  fill("p", 1, 2); fill("a", 1, 3); fill("p", 0, 1); fill("a", 0, 1); fill("p", 2, 1); fill("a", 2, 1);
+  for (const s of ["p", "a"]) { for (let k = 0; k < 3; k++) inHand(G, s, FILL[k]); for (let k = 0; k < 6; k++) inDeck(G, s, FILL[k % 4]); }
+  G.dead.p.push(LT.mk(G, "thachquai", "p")); G.dead.a.push(LT.mk(G, "thachquai", "a"));
+  return G;
+}
+function bsnap(G) { const m = new Map(); G.locs.forEach((L, li) => { for (const s of ["p", "a"]) for (const c of L.cards[s]) m.set(c.uid, [li, s, c.rev ? LT.power(G, c, li) : null, !!c.sil, c.id, LT.ab(c)]); }); return m; }
+function bdiff(b0, b1, skip) { const o = []; for (const [u, a] of b0) { if (u === skip) continue; const b = b1.get(u); if (!b || b[0] !== a[0] || b[2] !== a[2] || b[3] !== a[3] || b[4] !== a[4] || b[5] !== a[5]) o.push([u, a[1]]); } return o; }
+let scopeN = 0;
+for (const [id, sc] of Object.entries(LT.AREA)) {
+  if (sc !== "own" && sc !== "foe" || !C[id] || id === "sautham") continue;
+  const t = C[id].t; if (!/^(rev|end|act|on)$/.test(t)) continue;
+  scopeN++;
+  test("[e72 phạm vi] " + id + " (" + t + ", " + sc + "): chỉ thẻ phía " + (sc === "own" ? "chủ thẻ" : "đối thủ") + " bị tác động; sự kiện area đúng", () => {
+    const want = sc === "own" ? "p" : "a"; let hit = 0;
+    for (let seed = 1; seed <= 5; seed++) {
+      const G = areaBoard(seed); let X, b0, b1;
+      if (t === "on") { X = onBoard(G, "p", id, 1); b1 = bsnap(G); const a = G.locs[1].cards.p; a.splice(a.indexOf(X), 1); b0 = bsnap(G); a.push(X); }
+      else if (t === "rev") { X = inHand(G, "p", id); b0 = bsnap(G); play(G, "p", X, 1); b1 = bsnap(G); }
+      else { X = onBoard(G, "p", id, 1); b0 = bsnap(G); G.evs = []; (t === "end" ? LT.END : LT.ACT)[id](G, X, 1); b1 = bsnap(G); }
+      const d = bdiff(b0, b1, X.uid); hit += d.length;
+      const bad = d.filter(([, s]) => s !== want); eq(bad.length, 0, "seed " + seed + ": thẻ sai phía bị tác động " + JSON.stringify(bad));
+      if (t !== "on") { const ar = G.evs.filter(e => e.k === "area" && e.uid === X.uid); ok(ar.length >= 1, "seed " + seed + ": thiếu sự kiện area");
+        const us = new Set(ar.flatMap(e => e.us)); for (const [u] of d) ok(us.has(u), "seed " + seed + ": sự kiện area thiếu uid " + u);
+        for (const e of ar) { eq(e.sc, sc, "sc"); ok(e.ps.every(s => s === want), "seed " + seed + ": area.ps sai phía " + JSON.stringify(e.ps)); } }
+    }
+  });
+}
+test("[e72 phạm vi] số thẻ own/foe được kiểm >= 20 và Ngư Tinh / Độc Vụ Tiên có trong bảng", () => { ok(scopeN >= 20, "chỉ " + scopeN); eq(LT.AREA.xacmay, "own"); eq(LT.AREA.nhennu, "foe"); eq(LT.AREA.bangvuong, "both"); });
+test("[e72 phạm vi] Ngư Tinh: sự kiện area chỉ mang thẻ của mình; không thẻ đối thủ nào đổi", () => {
+  const G = areaBoard(3), foe = G.locs[1].cards.a.slice(), mine = G.locs[1].cards.p.slice(), X = inHand(G, "p", "xacmay");
+  play(G, "p", X, 1);
+  const ar = G.evs.find(e => e.k === "area" && e.uid === X.uid); ok(ar, "có area");
+  eq(ar.us.slice().sort().join(","), mine.map(c => c.uid).sort().join(","), "us = thẻ của mình"); eq(ar.ps.join(","), "p"); eq(ar.li, 1);
+  for (const c of foe) ok(LT.locOf(G, c) === 1, "thẻ địch còn nguyên");
+  ok(G.evs.filter(e => e.k === "destroy").every(e => e.side === "p"), "chỉ huỷ thẻ phía mình");
+});
+test("[e72 phạm vi] Băng Đế (both): area.ps có cả hai phía", () => {
+  const G = areaBoard(2), X = inHand(G, "p", "bangvuong"); play(G, "p", X, 1);
+  const ar = G.evs.find(e => e.k === "area" && e.uid === X.uid); ok(ar && ar.ps.includes("p") && ar.ps.includes("a"), JSON.stringify(ar));
+});
+
+/* Nghi thức Triệu hồi của Hắc Diệm Đế */
+test("[e72] Nghi thức Hắc Diệm Đế chạy đủ 3 bước: I -> II lên tay -> III lên tay -> Hắc Diệm Đế xuống sân với toàn bộ sức mạnh đã nhận", () => {
+  const G = setup(5), dm = inDeck(G, "p", "hacdiemchua"); for (let k = 0; k < 5; k++) inDeck(G, "p", "da");
+  const dead = LT.mk(G, "cuongnhan", "p"); G.dead.p.push(dead);
+  onBoard(G, "p", "thachquai", 1); onBoard(G, "p", "docnhan", 1); onBoard(G, "a", "thachquai", 1); onBoard(G, "a", "chanthu", 1);
+  const r1 = inHand(G, "p", "nghithuctrieuhoii"); play(G, "p", r1, 0);
+  eq(LT.locOf(G, r1), -1, "bước I không ở lại trên sân"); eq(G.hand.p.map(c => c.id).join(), "nghithuctrieuhoiii", "bước II lên tay");
+  eq(dm.bonus, C.cuongnhan.p, "Hợp thể thẻ bị huỷ mạnh nhất"); ok(!G.dead.p.includes(dead), "thẻ bị hợp thể rời Mộ");
+  let e = G.evs.find(x => x.k === "ritual"); ok(e && e.step === 1 && e.ok && e.dm === dm.uid && e.v === C.cuongnhan.p, JSON.stringify(e));
+  ok(G.evs.some(x => x.k === "tohand" && x.uid === G.hand.p[0].uid), "sự kiện tohand bước II");
+  G.turn++; G.evs = []; const r2 = G.hand.p[0]; play(G, "p", r2, 1);
+  eq(LT.locOf(G, r2), -1, "bước II không ở lại trên sân"); eq(G.hand.p.map(c => c.id).join(), "nghithuctrieuhoiiii", "bước III lên tay");
+  e = G.evs.find(x => x.k === "ritual"); ok(e && e.step === 2 && e.ok && e.v === 4 && e.from.length === 4, "lấy 1 sức mạnh từ MỖI thẻ tại đây: " + JSON.stringify(e));
+  const b2 = dm.bonus; eq(b2, C.cuongnhan.p + 4);
+  G.turn++; G.evs = []; const r3 = G.hand.p[0]; play(G, "p", r3, 1);
+  eq(LT.locOf(G, r3), -1, "bước III không ở lại"); eq(LT.locOf(G, dm), 1, "Hắc Diệm Đế xuống đúng chiến địa"); eq(dm.bonus, b2, "giữ sức mạnh đã nhận");
+  eq(LT.power(G, dm, 1), C.hacdiemchua.p + b2); eq(G.hand.p.length, 0, "không còn lá nghi thức nào");
+  e = G.evs.find(x => x.k === "ritual"); ok(e && e.step === 3 && e.ok && e.from.length === 2, JSON.stringify(e));
+  const sm = G.evs.find(x => x.k === "summon" && x.uid === dm.uid); ok(sm && sm.li === 1 && sm.ix === G.locs[1].cards.p.indexOf(dm), "summon đúng ô: " + JSON.stringify(sm));
+  ok(G.evs.indexOf(e) < G.evs.indexOf(sm), "bước III chạy xong rồi mới triệu hồi");
+});
+test("[e72] Nghi thức bị nhân đôi (Thủ Thư): chỉ 1 lá bước tiếp theo; bước III không tiêu huỷ thêm sau khi đã triệu hồi", () => {
+  const G = setup(8), dm = inDeck(G, "p", "hacdiemchua"); G.dead.p.push(LT.mk(G, "cuongnhan", "p"), LT.mk(G, "thachquai", "p"));
+  onBoard(G, "p", "thuthu", 0); const r1 = inHand(G, "p", "nghithuctrieuhoii"); play(G, "p", r1, 0);
+  eq(G.hand.p.filter(c => c.id === "nghithuctrieuhoiii").length, 1, "1 lá bước II");
+  const G2 = setup(9), dm2 = inDeck(G2, "p", "hacdiemchua");
+  onBoard(G2, "p", "thuthu", 1); const k1 = onBoard(G2, "p", "thachquai", 1), k2 = onBoard(G2, "p", "docnhan", 1);
+  const r3 = inHand(G2, "p", "nghithuctrieuhoiiii"); play(G2, "p", r3, 1);
+  eq(LT.locOf(G2, dm2), 1, "Hắc Diệm Đế xuống"); eq(G2.evs.filter(e => e.k === "destroy").length, 2, "chỉ 2 thẻ bị huỷ (lần lặp không huỷ thêm)"); eq(G2.evs.filter(e => e.k === "ritual").length, 1, "1 sự kiện ritual");
+  eq(G2.hand.p.length, 0, "không trả thêm lá");
+});
+test("[e72] Nghi thức thất bại: trả lại đúng lá bước đó lên tay (1 lá), lá phép không ở lại sân", () => {
+  const G = setup(3); inDeck(G, "p", "hacdiemchua"); const r1 = inHand(G, "p", "nghithuctrieuhoii"); play(G, "p", r1, 0);
+  eq(G.hand.p.map(c => c.id).join(), "nghithuctrieuhoii"); eq(LT.locOf(G, r1), -1);
+  const e = G.evs.find(x => x.k === "ritual"); ok(e && !e.ok && e.why, JSON.stringify(e));
+});
+test("[e72] Thẻ phép: mọi thẻ phép đặt xuống đều biến mất sau khi chạy, không mang sức mạnh; vẫn đổi được năng lượng", () => {
+  for (const id of LT.SKILLS) for (let seed = 1; seed <= 3; seed++) {
+    const G = areaBoard(seed); inDeck(G, "p", "hacdiemchua"); onBoard(G, "p", "thuthu", 1);
+    const X = inHand(G, "p", id); X.bonus = 3; X.cm = -1; LT.spellFix && LT.spellFix(G);
+    eq(X.bonus, 0, id + ": thẻ phép không mang sức mạnh"); eq(X.cm, -1, id + ": vẫn giữ đổi năng lượng");
+    play(G, "p", X, 1);
+    eq(LT.locOf(G, X), -1, id + " còn trên sân");
+    for (let l = 0; l < 3; l++) for (const s of ["p", "a"]) for (const c of G.locs[l].cards[s]) ok(!(c.rev && LT.SKILLS.includes(c.id)), id + ": thẻ phép " + c.id + " trên sân");
+    ok(!G.dead.p.includes(X) && !G.disc.p.includes(X), id + ": thẻ phép bị trục xuất, không vào Mộ");
+  }
+});
+test("[e72] bất biến 60 ván ép thẻ phép + thẻ tạo chuỗi: không thẻ phép nào trên sân/mang sức mạnh; lá bước nghi thức luôn có nguồn", () => {
+  function mulberry(a) { return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+  const R0 = Math.random, bad = new Set();
+  const FORCE = LT.SKILLS.filter(id => C[id] && LT.COLLECT.includes(id)).concat(["hacdiemchua", "phapsudaomong", "nhencogiap", "conhan", "kerinh", "quyensuthaphoan", "thuanung", "phuthan", "nuhoanghonmang", "thuthu"]);
+  try {
+    for (let g = 0; g < 60; g++) {
+      const seed = 72000 + g, r = mulberry(seed); Math.random = mulberry(seed ^ 72);
+      const dp = LT.randomDeck(r); dp[0] = FORCE[g % FORCE.length]; dp[1] = FORCE[(g * 7 + 3) % FORCE.length]; dp[2] = "hacdiemchua";
+      const G = LT.newGame([...new Set(dp)], LT.randomDeck(r), { seed });
+      for (let t = 0; t < 20 && G.phase !== "over"; t++) {
+        LT.startTurn(G); for (const s of ["p", "a"]) LT.aiPlan(G, s, 6);
+        for (const st of LT.beginReveal(G)) { G.evs = []; LT.doStep(G, st);
+          for (let l = 0; l < 3; l++) for (const s of ["p", "a"]) for (const c of G.locs[l].cards[s]) if (c.rev && LT.SKILLS.includes(c.id)) bad.add("thẻ phép trên sân " + c.id);
+          for (const s of ["p", "a"]) for (const c of G.hand[s].concat(G.deck[s])) { if (LT.SKILLS.includes(c.id) && c.bonus) bad.add("thẻ phép có sức mạnh " + c.id); if (/^nghithuc/.test(c.id) && c.cr && !c.by) bad.add("lá nghi thức thiếu nguồn"); }
+        }
+        G.evs = []; LT.endTurn(G); if (G.phase !== "over" && G.turn >= LT.turns(G)) LT.finish(G, "end");
+      }
+    }
+  } finally { Math.random = R0; }
+  eq([...bad].join(" | "), "");
+});
+
+/* về tay thẳng */
+test("[e72] Bị vứt bỏ / tiêu huỷ rồi TRỞ VỀ TAY: sự kiện mang ret:'hand', skipMo:1; tohand mang direct:1 + from (+li/ix)", () => {
+  for (const id of ["khinhdich", "vukhih", "nguyetthan", "nguyetthanbannguyet", "matthevuong"]) {
+    const G = setup(2), c = inHand(G, "p", id); G.evs = []; LT.discard(G, "p", c);
+    ok(G.hand.p.includes(c), id + " về tay"); ok(!G.disc.p.includes(c), id + " không nằm ở đống vứt bỏ");
+    const d = G.evs.find(e => e.k === "discard" && e.uid === c.uid), h = G.evs.find(e => e.k === "tohand" && e.uid === c.uid);
+    ok(d && d.ret === "hand" && d.skipMo === 1, id + ": " + JSON.stringify(d)); ok(h && h.direct === 1 && h.from === "hand", id + ": " + JSON.stringify(h));
+    ok(G.evs.indexOf(d) < G.evs.indexOf(h), id + ": thứ tự discard -> tohand");
+  }
+  for (const id of ["daubay", "linhbattu", "nanhkiem"]) {
+    const G = setup(2), c = onBoard(G, "p", "thachquai", 1) && onBoard(G, "p", id, 1); G.evs = []; LT.destroy(G, c, 1);
+    ok(G.hand.p.includes(c) && !G.dead.p.includes(c), id + " về tay, không ở Mộ");
+    const d = G.evs.find(e => e.k === "destroy" && e.uid === c.uid), h = G.evs.find(e => e.k === "tohand" && e.uid === c.uid);
+    ok(d && d.ret === "hand" && d.skipMo === 1, id + ": " + JSON.stringify(d)); ok(h && h.direct === 1 && h.from === "board" && h.li === 1 && h.ix === 1, id + ": " + JSON.stringify(h));
+  }
+  const G = setup(2), c = onBoard(G, "p", "thachquai", 1); G.evs = []; LT.destroy(G, c, 1);
+  ok(!G.evs.find(e => e.k === "destroy").ret, "thẻ thường bị huỷ: không có ret");
+  const G2 = setup(3), X = onBoard(G2, "p", "thachquai", 1), Y = onBoard(G2, "p", "docnhan", 1), D = inHand(G2, "p", "docdich"); play(G2, "p", D, 1);
+  for (const k of [X, Y]) { const h = G2.evs.find(e => e.k === "tohand" && e.uid === k.uid); ok(h && h.direct === 1 && h.from === "board" && h.li === 1, "trả về tay từ bàn: " + JSON.stringify(h)); }
+});
+
 /* ---------------- B. trình duyệt ---------------- */
 async function browserPart() {
   console.log("B. Diễn hoạt — nhắm đúng lá / đúng ô:");
