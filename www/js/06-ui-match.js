@@ -290,7 +290,8 @@ async function endTurnRun(auto){
   }
 }
 /* ===== gpu47: KẾT THÚC VÁN gọn, thanh lịch =====
-   (1) Chốt lần lượt từng chiến địa (~0,6 s/địa): nửa bên thắng sáng dịu (vàng nếu ta, đỏ hồng nếu địch), số tổng sức mạnh bên thắng phóng nhẹ, bên thua tối đi.
+   gpu72: cả chuỗi ~5–6 s ở "Rất chậm": (1) chỉ đánh dấu chiến địa THẮNG (dấu triện nhanh, không đếm tổng) -> (2) biểu ngữ + giọng xướng ~2,6 s -> (3) bảng tổng kết hiện một lượt (~0,6 s).
+   (1) Chốt lần lượt từng chiến địa (~0,35 s/địa): nửa bên thắng sáng dịu (vàng nếu ta, đỏ hồng nếu địch), số tổng sức mạnh bên thắng phóng nhẹ, bên thua tối đi.
    (2) Biểu ngữ CHIẾN THẮNG / THẤT BẠI / HOÀ: scale+fade mượt, một vệt sáng quét, giữ ~1,5 s; thắng có vài hạt vàng rơi chậm, thua tông lạnh không hạt.
    (3) Bảng tổng kết chỉ còn thông tin chính: kết quả, tỉ số chiến địa, 3 dòng chiến địa, ngọc ±N, thưởng, dòng riêng của chế độ, 3 nút.
    Chạm (hoặc Enter/Space/Esc) để tua sang bước kế. Thời lượng theo SPD (mức mặc định 2.0 = thời lượng gốc), FXLV 0: không hạt, body.rm: hiện thẳng bảng tổng kết.
@@ -362,30 +363,23 @@ function showEnd(){
     if(!quick)SFX.play("gavel",.6);
   };
   const PH=[];
-  /* Bước 1 (gpu71): từng chiến địa MỘT, mỗi lượt ~3 s ở "Rất chậm": chiến địa sáng lên, tổng hai bên đếm tăng dần từ 0 tới số cuối (~1,1 s),
-     rồi bên thắng nổi bật + nhãn THẮNG/THUA/HOÀ, giữ lại để đọc. Không tự tua. */
-  const tally=(x,quick)=>{
-    const ln=document.querySelector(`#board [data-lane="${x.i}"]`),lw=ln&&ln.querySelector(".locw");if(!lw)return;
-    const b=lw.getBoundingClientRect(),w=x.L.gone?null:x.ld;
-    const c=document.createElement("div");c.className="es-tally"+(w?" w-"+w:" w-d");c.style.cssText=`left:${(b.left+b.width/2).toFixed(0)}px;top:${(b.top+b.height/2).toFixed(0)}px`;
-    const lab=x.L.gone?"HUỶ":w==="p"?"BẠN THẮNG":w==="a"?"ĐỊCH THẮNG":"HOÀ";
-    c.innerHTML=`<small>${esc(lname(x))}</small><b><em class="me">0</em><i>–</i><em class="op">0</em></b><u>${lab}</u>`;lay.insertBefore(c,veil);
-    const me=c.querySelector(".me"),op=c.querySelector(".op"),lb=c.querySelector("u");
-    const fin=()=>{c._d=1;me.textContent=x.pp;op.textContent=x.pa;c.classList.add("done");lb.style.opacity=1;};
-    if(quick){fin();return;}
-    A(c,[{opacity:0,transform:"translate(-50%,-50%) scale(.8)"},{opacity:1,transform:"translate(-50%,-50%) scale(1)"}],{duration:ms(300),easing:"ease-out"});
-    const D=ms(1100),t0=performance.now()+ms(250);
-    const st=t=>{if(ES!==s||G!==g0||c._d)return;const q=Math.max(0,Math.min(1,(t-t0)/D)),e=1-Math.pow(1-q,2);me.textContent=Math.round(x.pp*e);op.textContent=Math.round(x.pa*e);if(q<1)requestAnimationFrame(st);};requestAnimationFrame(st);
-    T(()=>{fin();lockLane(x,false);A(lb,[{opacity:0,transform:"scale(1.4)"},{opacity:1,transform:"scale(1)"}],{duration:ms(320),easing:"cubic-bezier(.2,.9,.3,1)"});
-      A(c.querySelector(w==="p"?".me":".op"),[{scale:"1"},{scale:"1.45",offset:.4},{scale:"1.25"}],{duration:ms(520),easing:"ease-out"});},ms(250)+D+ms(60));
+  /* Bước 1 (gpu72): CHỈ đánh dấu chiến địa THẮNG — mỗi chiến địa một dấu triện nhanh trên nửa của bên thắng (vàng: bạn, đỏ: đối thủ),
+     bên thua tối đi; hoà / bị huỷ chỉ viền nhạt. Không đếm tổng sức mạnh (người chơi tự nhìn số trên bàn). ~1,7 s ở "Rất chậm". */
+  const stamp=(x,quick)=>{
+    lockLane(x,quick);
+    const w=x.L.gone?null:x.ld;if(!w)return;
+    const ln=document.querySelector(`#board [data-lane="${x.i}"]`),sd=ln&&ln.querySelector(w==="p"?".side.me":".side.opp");if(!sd)return;
+    const b=sd.getBoundingClientRect(),c=document.createElement("div");c.className="es-stamp "+(w==="p"?"me":"op");
+    c.style.cssText=`left:${(b.left+b.width/2).toFixed(0)}px;top:${(b.top+b.height/2).toFixed(0)}px`;
+    c.innerHTML=`<b>THẮNG</b>`;lay.insertBefore(c,veil);
+    A(c,quick?[{opacity:1,transform:"translate(-50%,-50%) rotate(-12deg) scale(1)"}]:[{opacity:0,transform:"translate(-50%,-50%) rotate(-12deg) scale(2.3)"},{opacity:1,transform:"translate(-50%,-50%) rotate(-12deg) scale(.92)",offset:.62},{opacity:1,transform:"translate(-50%,-50%) rotate(-12deg) scale(1)"}],{duration:quick?1:ms(300),easing:"cubic-bezier(.3,.6,.4,1)"});
   };
-  const LANE_MS=3000;
   PH[0]=()=>{
     if(r.kind!=="end"||hid){go(1);return;}
-    s.lk=0;const t0=ms(500),step=ms(LANE_MS);
-    lanes.forEach((x,k)=>T(()=>{s.lk=k+1;LG("lane"+k);tally(x,false);},t0+k*step));
-    T(()=>go(1),t0+3*step+ms(300));
-    s.skip=()=>{const ex=[...lay.querySelectorAll(".es-tally")];for(let k=0;k<3;k++){if(ex[k]){const e=ex[k];e._d=1;e.classList.add("done");e.querySelector(".me").textContent=lanes[k].pp;e.querySelector(".op").textContent=lanes[k].pa;e.querySelector("u").style.opacity=1;}else tally(lanes[k],true);lockLane(lanes[k],true);}SFX.play("gavel",.6);s.lk=3;go(1);};
+    s.lk=0;const t0=ms(300),step=ms(350);
+    lanes.forEach((x,k)=>T(()=>{s.lk=k+1;LG("lane"+k);stamp(x,false);},t0+k*step));
+    T(()=>go(1),t0+2*step+ms(700));
+    s.skip=()=>{for(let k=s.lk||0;k<3;k++)stamp(lanes[k],true);s.lk=3;go(1);};
   };
   /* Bước 2: biểu ngữ kết quả (~0,55 s vào + giữ ~1,5 s) */
   PH[1]=()=>{
@@ -401,7 +395,7 @@ function showEnd(){
       for(let i=0;i<n;i++){const d=document.createElement("i");d.className="es-gold";lay.insertBefore(d,bn);const x=Math.random()*innerWidth,dx=(Math.random()-.5)*60,sz=.8+Math.random()*.9;
         A(d,[{transform:`translate(${x.toFixed(0)}px,${(-10).toFixed(0)}px) scale(${sz.toFixed(2)})`,opacity:0},{opacity:.85,offset:.18},{opacity:.7,offset:.75},{transform:`translate(${(x+dx).toFixed(0)}px,${(innerHeight*.75).toFixed(0)}px) scale(${sz.toFixed(2)})`,opacity:0}],
           {duration:ms(2300+Math.random()*1300),delay:ms(Math.random()*1000),easing:"linear"});}}
-    T(()=>go(2),ms(560)+ms(3600)); /* gpu71: giữ biểu ngữ + giọng + nhạc hiệu (~4 s) để nghe/đọc xong */
+    T(()=>go(2),ms(2600)); /* gpu72: giữ biểu ngữ vừa đủ giọng xướng + nhạc hiệu (~2,6 s) */
     s.skip=()=>go(2);
   };
   /* Bước 3: biểu ngữ lui đi, bảng tổng kết hiện dần */
@@ -418,13 +412,15 @@ function showEnd(){
     B(o,[{opacity:0},{opacity:1}],{duration:ms(280),easing:"ease-out"});
     B(pn,[{opacity:0,transform:"translateY(18px) scale(.97)"},{opacity:1,transform:"none"}],{duration:ms(400)});
     B($("resTitle"),[{opacity:0,transform:"scale(1.12)"},{opacity:1,transform:"none"}],{duration:ms(420),delay:ms(140)});
-    const its=[...o.querySelectorAll("[data-re]")].filter(e=>e.id!=="resTitle"&&!e.hidden);let d=ms(500),rwAt=0;LG("panel");
-    for(const e of its){const isRw=e.classList.contains("re47-rw")||e.classList.contains("re47-gem");if(isRw&&!rwAt)d+=ms(500);
-      B(e,[{opacity:0,transform:"translateY(8px)"},{opacity:1,transform:"none"}],{duration:ms(400),delay:d});
-      if(isRw&&!rwAt){rwAt=d;T(()=>LG("reward"),d);}d+=ms(e.classList.contains("re47-rr")?550:e.classList.contains("re47-score")?700:800);} /* gpu71: từng dòng cách nhau đủ đọc */
+    /* gpu72: mọi dòng hiện gần như cùng lúc (cách nhau 50 ms, tất cả trong ~0,6 s), thưởng hiện cùng nhịp */
+    const its=[...o.querySelectorAll("[data-re]")].filter(e=>e.id!=="resTitle"&&!e.hidden);let d=ms(120),rwAt=0;LG("panel");
+    const gap=Math.min(ms(50),Math.floor(ms(420)/Math.max(1,its.length)));
+    for(const e of its){const isRw=e.classList.contains("re47-rw")||e.classList.contains("re47-gem");
+      B(e,[{opacity:0,transform:"translateY(8px)"},{opacity:1,transform:"none"}],{duration:ms(260),delay:d});
+      if(isRw&&!rwAt){rwAt=d;T(()=>LG("reward"),d);}d+=gap;}
     if(rwAt)T(()=>SFX.play("ui_reward",.5),rwAt);
     const done=()=>{if(ES!==s)return;s.ph=4;s.skip=null;try{FFTURN.stop(true);}catch(e){}o.classList.remove("re-anim");foot.style.pointerEvents="";for(const a of an){try{a.finish();a.cancel();}catch(e){}}s.guard=performance.now()+350;};
-    T(()=>{LG("done");done();},d+ms(400));
+    T(()=>{LG("done");done();},d+ms(520));
     s.skip=()=>{s.tm.forEach(clearTimeout);s.tm.length=0;lay.remove();done();};
   };
   go(0);

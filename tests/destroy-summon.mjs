@@ -46,7 +46,7 @@ await page.addInitScript(() => {
   const mo = () => new MutationObserver(ms => { for (const m of ms) for (const n of m.addedNodes) if (n.nodeType === 1 && n.classList && n.classList.contains("t29")) window.__t29.push(n.querySelector(".dkp") ? "back" : n.querySelector(".fxface") ? "face" : "other"); }).observe(document.body, { childList: true, subtree: true });
   if (document.body) mo(); else document.addEventListener("DOMContentLoaded", mo);
 });
-const LEAK = [".acp", ".acf", ".actag", ".acpile", ".acvs", ".fxg.acd", ".fxg.acgh", ".sgp", ".sgx", ".sgsoul", ".sga", ".dkp", ".hxsoul", ".mo-g", ".mo-dim", ".fxg.g9", ".fxg.ph8"];
+const LEAK = [".ds-sl", ".ds-bl", ".ds-h", ".acp", ".acf", ".actag", ".acpile", ".acvs", ".fxg.acd", ".fxg.acgh", ".sgp", ".sgx", ".sgsoul", ".sga", ".dkp", ".hxsoul", ".mo-g", ".mo-dim", ".fxg.g9", ".fxg.ph8"];
 const W0 = 430, H0 = 932;
 const discChk = (r, uids, minW) => {
   const d = r.t.filter(x => x.k === "disc" && uids.includes(x.uid));
@@ -55,12 +55,16 @@ const discChk = (r, uids, minW) => {
   ok(d.every(x => x.y > H0 * 0.25 && x.y < H0 * 0.72 && x.x > 0 && x.x < W0), `vứt bỏ: lá nằm ở dải giữa màn (${d.map(x => x.x + ":" + x.y).join(" ")})`);
   const big = r.t.filter(x => x.k === "disc:big" && uids.includes(x.uid));
   ok(big.length === uids.length && big.every(x => x.w >= minW * 0.9), `vứt bỏ: lá thật sự hiện to trên màn (${big.map(x => x.w).join(",")})`);
-  const burns = r.t.filter(x => x.k === "HX04:burn" && uids.includes(x.uid)).map(x => x.t);
-  const gaps = burns.slice(1).map((t, i) => t - burns[i]);
-  ok(burns.length === uids.length && gaps.every(g => g > 120), `vứt bỏ: các lá cháy lần lượt (cách ${gaps.map(Math.round).join(",")} ms)`);
-  const firstBurn = Math.min(...burns), firstDisc = Math.min(...d.map(x => x.t));
-  ok(firstBurn - firstDisc > 900, `vứt bỏ: lá đứng yên đủ lâu để đọc trước khi cháy (${Math.round(firstBurn - firstDisc)} ms)`);
-  for (const u of uids) { const gi = r.t.findIndex(x => x.k === "disc:grave" && x.uid === u), bi = r.t.findIndex(x => x.k === "HX04:burn" && x.uid === u); ok(bi >= 0 && gi > bi, `vứt bỏ ${u}: cháy rồi mới vào Mộ`); }
+  /* gpu72: MỘT nhát chém mỗi hàng (phe) -> mọi lá trong hàng tách đôi gần như cùng lúc -> tan hết, không vào Mộ */
+  const cuts = r.t.filter(x => x.k === "disc:cut" && uids.includes(x.uid)), slashes = r.t.filter(x => x.k === "disc:slash");
+  const sides = new Set(d.map(x => x.side));
+  ok(slashes.length === sides.size, `vứt bỏ: một nhát chém cho mỗi hàng (${slashes.length} nhát / ${sides.size} hàng)`);
+  const span = cuts.length ? Math.max(...cuts.map(x => x.t)) - Math.min(...cuts.map(x => x.t)) : -1;
+  ok(cuts.length === uids.length && span < 520 * r.spd, `vứt bỏ: mọi lá bị chém trong một nhát (${cuts.length} lá, trải ${Math.round(span)} ms)`);
+  const firstCut = Math.min(...cuts.map(x => x.t)), firstDisc = Math.min(...d.map(x => x.t));
+  ok(firstCut - firstDisc > 900, `vứt bỏ: lá đứng yên đủ lâu để đọc trước nhát chém (${Math.round(firstCut - firstDisc)} ms)`);
+  for (const u of uids) { const gi = r.t.findIndex(x => x.k === "disc:gone" && x.uid === u), bi = r.t.findIndex(x => x.k === "disc:cut" && x.uid === u); ok(bi >= 0 && gi > bi, `vứt bỏ ${u}: bị chém rồi tan hết`); }
+  ok(!r.t.some(x => x.k === "disc:grave"), "vứt bỏ: không còn nhịp bay vào Mộ");
 };
 const sndChk = (r, kind, want) => {
   for (const [id, key] of want) { const s = r.snd.filter(x => x.kind === kind && x.id === id); ok(s.length >= 1 && (!key || s.some(x => x.key === key)), `tiếng ${kind === "v" ? "vứt bỏ" : "tiêu huỷ"} ${id}: ${key || "có"} (${s.map(x => x.key).join(",") || "không"})`); }
@@ -70,11 +74,23 @@ const SC = [
     chk: (r, u) => { discChk(r, u.extra, Math.round(W0 * 0.4)); sndChk(r, "v", [["kiemsu", null]]); } },
   { name: "Quái Đầu To vứt 4 lá (hàng giữa màn + phản ứng + tiếng riêng)", turn: 4, foe: [["thachquai", 0], ["thachquai", 1]], own: [["tunguyennu", 2]], hand: [["dauto", 1]], extraHand: ["matthevuong", "bayong", "cotnu", "dathuongnu"],
     chk: (r, u) => {
-      discChk(r, u.extra, 92);
+      discChk(r, u.extra.slice(1), 92);
+      ok(r.t.some(x => x.k === "disc:home" && x.uid === u.extra[0]) && !r.t.some(x => x.k === "disc:cut" && x.uid === u.extra[0]), "Mắt Thế Vương (vứt -> về tay): không bị chém, bay thẳng về tay");
       sndChk(r, "v", [["matthevuong", "c_matthevuong"], ["bayong", "c_bayong"], ["cotnu", "c_cotnu"], ["dathuongnu", "c_dathuongnu"]]);
-      const gi = r.t.findIndex(x => x.k === "disc:grave" && x.uid === u.extra[2]), ri = r.t.findIndex(x => x.k === "react" && x.uid === u.extra[2]);
-      ok(gi >= 0 && ri > gi, "Bạch Cốt Yêu: phản ứng −7 diễn SAU khi lá vào Mộ");
+      const gi = r.t.findIndex(x => x.k === "disc:gone" && x.uid === u.extra[2]), ri = r.t.findIndex(x => x.k === "react" && x.uid === u.extra[2]);
+      ok(gi >= 0 && ri > gi, "Bạch Cốt Yêu: phản ứng −7 diễn SAU khi lá bị chém tan");
       ok(r.t.some(x => x.k === "disc:land" && x.uid === u.extra[3] && x.to === "board"), "Dạ Thương: từ Mộ nhảy tới chiến địa");
+    } },
+  { name: "Vứt lá TRỞ LẠI TAY (Khinh Địch) cùng lá thường: lá về tay bay thẳng về ô trên tay, không bị chém", turn: 4, own: [["thachquai", 1]], hand: [["dauto", 1]], extraHand: ["khinhdich", "kiemsu"],
+    chk: (r, u) => {
+      const k = u.extra[0], o = u.extra[1];
+      discChk(r, [o], 92);
+      ok(r.t.some(x => x.k === "disc" && x.uid === k && x.back === 1), "Khinh Địch: hiện phóng lớn, đánh dấu về tay");
+      ok(!r.t.some(x => x.k === "disc:cut" && x.uid === k) && !r.t.some(x => x.k === "disc:gone" && x.uid === k), "Khinh Địch: không bị chém / không tan");
+      const h = r.t.find(x => x.k === "disc:home" && x.uid === k), l = r.t.find(x => x.k === "disc:land" && x.uid === k && x.to === "hand");
+      ok(!!h && !!l && l.t > h.t, "Khinh Địch: bay thẳng từ chỗ đang hiện về ô trên tay");
+      ok(!r.t.some(x => (x.k === "disc:back" || x.k === "disc:grave") && x.uid === k), "Khinh Địch: không bay qua Mộ");
+      ok(r.handU.includes(k), "Khinh Địch: đang nằm trên tay");
     } },
   { name: "Hồ Tinh tiêu huỷ 2 lá của mình (Bạch Cốt Yêu + Thạch Quái)", turn: 4, own: [["cotnu", 1], ["thachquai", 1], ["thachquai", 2]], hand: [["huyetdich", 1]],
     chk: (r, u) => {
@@ -83,6 +99,16 @@ const SC = [
       for (const x of [u.own[0], u.own[1]]) { const c = r.t.findIndex(y => y.k === "d:crack" && y.uid === x), b = r.t.findIndex(y => y.k === "d:break" && y.uid === x), e = r.t.findIndex(y => y.k === "d:end" && y.uid === x); ok(c >= 0 && b > c && e > b, `tiêu huỷ ${x}: nứt -> vỡ -> hết`); }
       sndChk(r, "d", [["cotnu", "c_cotnu"], ["thachquai", "d_" + r.el.thachquai]]);
       ok(!r.boardU.includes(u.own[0]) && !r.boardU.includes(u.own[1]), "tiêu huỷ: ô đã trống (lá không còn trên bàn)");
+    } },
+  { name: "Lá bị tiêu huỷ TRỞ LẠI TAY (Đầu Bay): bay thẳng từ ô về tay, không vỡ, không qua Mộ", turn: 4, own: [["daubay", 1]], hand: [["huyetdich", 1]],
+    chk: (r, u) => {
+      const k = u.own[0];
+      ok(r.handU.includes(k), "Đầu Bay: đang nằm trên tay");
+      ok(r.t.some(x => x.k === "d:home" && x.uid === k), "Đầu Bay: màn huỷ chuyển thành bay về tay (d:home)");
+      ok(!r.t.some(x => (x.k === "d:crack" || x.k === "d:break") && x.uid === k), "Đầu Bay: không nứt / vỡ");
+      const h = r.t.find(x => x.k === "d:home" && x.uid === k), l = r.t.find(x => x.k === "d:land" && x.uid === k && x.to === "hand");
+      ok(!!l && l.t > h.t, "Đầu Bay: đáp đúng ô trên tay");
+      ok(!r.t.some(x => (x.k === "rise" || x.k === "disc:back" || x.k === "disc:ret") && x.uid === k), "Đầu Bay: không bay từ Mộ / không mọc lại");
     } },
   { name: "Sát Thủ Nón Lá huỷ thẻ địch (đòn kill)", turn: 4, foe: [["soc", 1], ["thachquai", 1]], hand: [["songchuynu", 1]],
     chk: (r, u) => { const ds = r.t.filter(x => x.k === "d").map(x => x.uid); ok(ds.length === 1 && ds[0] === u.foe[0], `tiêu huỷ đúng lá địch 1 năng lượng (${ds.join(",")})`); sndChk(r, "d", [["soc", "d_" + r.el.soc]]); } },
@@ -161,8 +187,8 @@ try {
     const t0 = Date.now();
     const shot = {};
     while (Date.now() - t0 < 90000) {
-      const st = await page.evaluate(() => ({ b: TURN_BUSY, ph: G.phase, big: window.__t.some(x => x.k === "disc:big"), brk: window.__t.some(x => x.k === "d:break"), rise: window.__t.some(x => x.k === "rise"), drag: window.__t.some(x => x.k === "drag") }));
-      if (process.env.SHOTS) for (const k of ["big", "brk", "rise", "drag"]) if (st[k] && !shot[k]) { shot[k] = 1; await page.waitForTimeout(k === "brk" ? 150 : k === "rise" ? 420 : k === "drag" ? 600 : 250); await page.screenshot({ path: `${process.env.SHOTS}/ds${n}_${k}.png`, scale: "css", type: "jpeg", quality: 60 }); }
+      const st = await page.evaluate(() => ({ b: TURN_BUSY, ph: G.phase, big: window.__t.some(x => x.k === "disc:big"), cut: window.__t.some(x => x.k === "disc:cut"), home: window.__t.some(x => x.k === "disc:home"), brk: window.__t.some(x => x.k === "d:break"), rise: window.__t.some(x => x.k === "rise"), drag: window.__t.some(x => x.k === "drag") }));
+      if (process.env.SHOTS) for (const k of ["big", "cut", "cut2", "home", "brk", "rise", "drag"]) if (st[k === "cut2" ? "cut" : k] && !shot[k] && (k !== "cut2" || shot.cut)) { shot[k] = 1; await page.waitForTimeout(k === "brk" ? 150 : k === "rise" ? 420 : k === "drag" ? 600 : k === "cut" ? 60 : k === "cut2" ? 380 : k === "home" ? 400 : 250); await page.screenshot({ path: `${process.env.SHOTS}/ds${n}_${k}.png`, scale: "css", type: "jpeg", quality: 60 }); }
       if (!st.b && st.ph === "play" && Date.now() - t0 > 1500) break;
       await page.waitForTimeout(60);
     }
@@ -177,7 +203,8 @@ try {
       const board = [], boardU = [];
       for (let li = 0; li < 3; li++) for (const sd of ["p", "a"]) for (const c of G.locs[li].cards[sd]) { board.push(c.id); boardU.push(c.uid); }
       const el = {}; for (const id of ["thachquai", "soc", "kiemsu"]) el[id] = elOf(id);
-      return { t: window.__t.slice(), snd: window.__snd.slice(), dom, hide: hide.trim(), hid, bad, board, boardU, el, settle: MO.SETTLE, spd: SPD, busy: (window.ACT44 ? ACT44.busy() : 0) + SIGK.busy() + MO.busy() };
+      const handU = G.hand.p.map(c => c.uid);
+      return { handU, t: window.__t.slice(), snd: window.__snd.slice(), dom, hide: hide.trim(), hid, bad, board, boardU, el, settle: MO.SETTLE, spd: SPD, busy: (window.ACT44 ? ACT44.busy() : 0) + SIGK.busy() + MO.busy() };
     }, { LEAK });
     r.topU = u.top; r.discU = u.disc;
     console.log(tag + " — " + [...new Set(r.t.filter(x => x.src === "m").map(x => x.k))].join(" "));

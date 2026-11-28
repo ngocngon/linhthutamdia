@@ -128,6 +128,7 @@
   };
   const showBoard = (u) => { if (HB.delete(u)) hsSync(); };
   AC.hidden = () => ({ hand: [...HH], board: [...HB] });
+  AC.hideHand = hideHand; AC.showHand = showHand; /* gpu72: 19-mo (lá bị huỷ về lại tay) ẩn lá trên tay tới lúc bay tới */
   function unhideAll() { HH.clear(); HB.clear(); hsSync(); }
 
   /* ============ MỤC 2: BỘ BÀI — chỉ mặt lưng chồng bài ============ */
@@ -634,6 +635,9 @@
           if (e.w === "x" || e.z === "disc" || !window.MO) continue;
           const k = STEPS12.find((s) => s.k === "kill" && s.dst === e.uid);
           P.delay = Math.max(P.delay || 0, (k ? (k.t0 || 0) + T8.LIFT + T8.FLY : 0) + MO.T.END);
+          /* gpu72: lá bị huỷ rồi về lại tay đang bay về: phản ứng chỉ chạy khi lá đã đáp trên tay */
+          const hl = MO.homeLeft ? MO.homeLeft(e.uid) : 0;
+          if (hl > 0) P.delay = Math.max(P.delay || 0, hl + 80);
         }
       } catch (x) {}
     },
@@ -641,9 +645,12 @@
     run(P, j, total) {
       const all = new Map(P.owned.map((s) => [s.hc || s.dst, s]));
       P.rx.forEach((e, k) => {
-        const t0 = k * 820, id = e.id || (anyC(e.uid) || {}).id, cc = cols(id).c1 || "#ffd65a", disc = e.w === "x" || e.z === "disc";
-        const r0 = P.R0 && P.R0.get(e.uid), pile = PILEPT();
-        const o = disc ? { x: pile.x, y: pile.y - 40, w: 60, h: 82 } : r0 ? { x: r0.x, y: r0.y, w: r0.w, h: r0.h } : (posOf(e.uid) || { x: innerWidth / 2, y: innerHeight / 2, w: 60, h: 82 });
+        const hw = !(e.w === "x" || e.z === "disc") && window.MO && MO.homeLeft ? Math.min(600, MO.homeLeft(e.uid)) : 0; /* gpu72: lá đang bay về tay -> chờ lá đáp */
+        const t0 = k * 820 + (hw ? hw + 60 : 0), id = e.id || (anyC(e.uid) || {}).id, cc = cols(id).c1 || "#ffd65a", disc = e.w === "x" || e.z === "disc";
+        const r0 = P.R0 && P.R0.get(e.uid), dp = DSPT.get(e.uid) || { x: innerWidth / 2, y: innerHeight * 0.46 };
+        /* gpu72: vứt bỏ không còn Mộ trên màn -> phản ứng hiện tại đúng chỗ lá vừa tan giữa màn */
+        const inHand = !disc && !mcOf(e.uid) && !!hcOf(e.uid); /* gpu72: lá bị huỷ đã về lại tay -> phản ứng phát từ chỗ của nó trên tay */
+        const o = disc ? { x: dp.x, y: dp.y, w: 60, h: 82 } : inHand ? (posOf(e.uid) || r0) : r0 ? { x: r0.x, y: r0.y, w: r0.w, h: r0.h } : (posOf(e.uid) || { x: innerWidth / 2, y: innerHeight / 2, w: 60, h: 82 });
         const fw = clamp((o.w || 60), 56, 84);
         /* hồn thẻ (mặt thẻ mờ) hiện ở chỗ cũ / nổi lên từ Mộ + nhãn "KHI BỊ TIÊU HUỶ / VỨT BỎ" */
         j.at(t0, () => {
@@ -740,6 +747,7 @@
 
   /* ============ MỤC 4: VỨT BỎ — nhấc khỏi tay -> cháy -> hồn vào Mộ -> phản ứng ============ */
   const DS = { P: null, jobs: new Set() };
+  const DSPT = new Map(); /* gpu72: uid lá bị vứt -> chỗ lá tan giữa màn (phản ứng mục 20 hiện ở đó) */
   AC.DS = DS;
   /* lập kế hoạch khi bước bắt đầu (plan8): lá bị vứt, phản ứng của từng lá (về tay, bản sao, tới chiến địa) */
   DS.plan = function (cur) {
@@ -773,7 +781,7 @@
     P.ret.slice(0, 8).forEach((r, k) => { if (r.to === "board") P.land.set(r.uid, 300 + k * 120 + DT.BACK); });
     if (!P.own.size && !ds.some((e) => P.seg.get(e.uid) && P.seg.get(e.uid).rx)) return;
     DS.P = P;
-    { const gap = ds.length > 4 ? Math.round(DT.GAP * 0.7) : DT.GAP; ds.slice(0, 7).forEach((e, i) => P.land.set(e.uid, DT.LIFT + DT.READ + i * gap + DT.BURN + DT.SOUL)); }
+    { const two = ds.some((e) => e.side === "p") && ds.some((e) => e.side !== "p"); ds.slice(0, 7).forEach((e) => P.land.set(e.uid, retHand(e, P.seg.get(e.uid)) ? DT.LIFT + DT.READ - 120 + DT.BACK : goneAt(two))); }
     /* lá trên tay sẽ xuất hiện khi lá từ Mộ bay tới: ẩn ngay; lá trên bàn: ẩn tới lúc đáp */
     for (const u of P.own) { const c = anyC(u); if (!c) continue; if (G.hand[c.side || c.own] && G.hand[c.side || c.own].includes(c)) hideHand(u); else if (E.find(G, u)) hideBoard(u); }
     P.t0 = performance.now();
@@ -807,11 +815,19 @@
     };
   }
   /* --- nhịp chính --- */
-  /* gpu71 (làn D): lá bị vứt bay ra GIỮA MÀN, PHÓNG LỚN (mặt thẻ nguyên vẹn, đọc được) trên nền tối nhẹ; nhiều lá -> một hàng/quạt gọn ở giữa
-     (cả hai phe: hàng đối thủ phía trên, hàng mình phía dưới). Đứng yên READ để đọc, rồi TỪNG LÁ một cháy (GAP giữa hai lá) -> hồn vào Mộ -> phản ứng.
-     Mỗi lá có tiếng riêng theo lá (SFX.mo "v": tiếng riêng thẻ > hệ của lá). */
-  const DT = { LIFT: 380, READ: 900, GAP: 300, BURN: 320, SOUL: 460, BACK: 520 };
+  /* gpu72: VỨT BỎ = CHÉM TAN. Lá bị vứt bay ra GIỮA MÀN, PHÓNG LỚN (hàng/quạt gọn, cả hai phe: hàng đối thủ trên, hàng mình dưới), đứng yên READ để đọc;
+     rồi MỘT NHÁT CHÉM quét ngang cả hàng (vệt chém vẽ sẵn img/v16/v_vet_chem + lưỡi sáng + tia lửa, tiếng "slash" giòn): mỗi lá tách đôi theo đường chém,
+     hai nửa trượt lệch nhau rồi TAN THÀNH TRO hoàn toàn — không chồng Mộ, không hồn bay, không sót gì trên màn. Phản ứng (Khi Bị Vứt Bỏ) diễn SAU đó
+     từ đúng chỗ lá vừa tan. Lá bị vứt nhưng TRỞ LẠI TAY (Khinh Địch, Vũ Khí H, Nguyệt Thần…): không bị chém, bay thẳng từ chỗ đang hiện về đúng ô trên tay.
+     Mỗi lá có tiếng riêng theo lá (SFX.mo "v") lúc tan. */
+  const DT = { LIFT: 380, READ: 900, SWEEP: 200, ROW: 110, SPLIT: 200, DISS: 600, BACK: 520 };
   AC.DT = DT;
+  /* mốc (ms gốc từ đầu nhịp) lá bị chém đã tan hết: dùng cho lịch dời (MO.gate) trước khi nhịp chạy */
+  const goneAt = (two) => DT.LIFT + DT.READ + (two ? DT.ROW : 0) + DT.SWEEP + DT.SPLIT + DT.DISS;
+  AC.discGone = goneAt;
+  /* lá bị vứt nhưng về lại tay: theo cờ của engine (ret:"hand") / sự kiện tohand của chính lá / trạng thái cuối (đang nằm trên tay) */
+  const retHand = (e, g0) => { if (e.ret === "hand" || (g0 && g0.self === "hand")) return true; try { const c = anyC(e.uid); return !!(c && G.hand[c.side || c.own] && G.hand[c.side || c.own].includes(c)); } catch (er) { return false; } };
+  AC.retHand = retHand;
   /* bố cục hàng giữa màn: trả { Wc, Hc, pos(side,k,cnt) -> {x,y,rot} } */
   function discLay(ns, nf) {
     const VW = innerWidth, VH = innerHeight, two = ns > 0 && nf > 0, m = Math.max(ns, nf, 1);
@@ -831,103 +847,193 @@
     return { Wc, Hc, pos, yOf, two };
   }
   AC.discLay = discLay;
+  const kN = (n) => { try { return P6.kit.kN(n); } catch (e) { return n; } };
+  const ANG = -9; /* góc nhát chém (độ): đi lên nhẹ từ trái sang phải */
   function discardBeat2(list, hMap, srcUid) {
     if (reduced || !list.length || !on()) return DB0.apply(this, arguments);
     const P = DS.P && DS.P.list.includes(list[0]) ? DS.P : { list, own: new Set(), seg: new Map(), land: new Map(), steps: new Map(), ret: [] };
     P.ran = 1; P.tb = performance.now();
-    const n = list.length, show = list.slice(0, 7), gap = n > 4 ? Math.round(DT.GAP * 0.7) : DT.GAP;
+    const n = list.length, show = list.slice(0, 7);
     const ns = show.filter((e) => e.side === "p").length, nf = show.length - ns, LY = discLay(ns, nf), Wc = LY.Wc, Hc = LY.Hc;
-    const pile = PILEPT(), src = srcUid ? where7(srcUid, null, null) : null, sc = srcUid ? (window.FXR ? FXR.c1(srcUid, "#ff9a4d") : "#ff9a4d") : "#ff9a4d";
-    const tRead = DT.LIFT + DT.READ, tLast = tRead + (show.length - 1) * gap;
-    const j = job(tLast + DT.BURN + DT.SOUL + 6000);
-    DS.jobs.add(j);
-    j.onEnd((fast) => { DS.jobs.delete(j); if (fast) dsFinish(P); });
-    if (src) { try { lit7(src, sc, srcUid); } catch (e) {} }
-    /* nền tối nhẹ sau hàng lá phóng lớn (tắt dần khi lá cuối cháy) */
-    const dim = j.add(document.createElement("div"));
-    dim.className = "mo-dim";
-    document.body.appendChild(dim);
-    dim.animate([{ opacity: 0 }, { opacity: 1, offset: DT.LIFT / (tLast + DT.BURN) }, { opacity: 1, offset: tLast / (tLast + DT.BURN) }, { opacity: 0 }], { duration: (tLast + DT.BURN) * SPD, fill: "forwards" });
-    /* nhãn đầu nhịp: trên hàng lá trên cùng */
-    const sn = srcUid ? nmOf((anyC(srcUid) || {}).id) : "";
-    const topY = Math.min(LY.yOf(nf ? "a" : "p")) - Hc / 2 - 22;
-    const hd = tagEl(j, "actag dch", innerWidth / 2, topY, 220, 26, "#ff9a4d", `<b><em>VỨT BỎ${n > 1 ? " ×" + n : ""}</em>${sn ? " · " + esc(short(sn, 16)) : ""}</b>`);
-    tl(hd, [{ t: 0, x: innerWidth / 2, y: topY + 8, s: 0.7, o: 0 }, { t: 200, x: innerWidth / 2, y: topY, s: 1, o: 1 }, { t: tLast + 300, x: innerWidth / 2, y: topY, s: 1, o: 1 }, { t: tLast + 500, x: innerWidth / 2, y: topY - 8, s: 0.9, o: 0 }], tLast + 500);
+    const src = srcUid ? where7(srcUid, null, null) : null, sc = srcUid ? (window.FXR ? FXR.c1(srcUid, "#ff9a4d") : "#ff9a4d") : "#ff9a4d";
+    const tRead = DT.LIFT + DT.READ;
+    try { if (typeof v16Pre === "function") v16Pre("vet_chem"); } catch (e) {}
+    /* dựng các lá phóng lớn */
+    const C0 = [];
     let im = 0, ifo = 0;
     show.forEach((e, i) => {
       const mine = e.side === "p", k = mine ? im++ : ifo++, cnt = mine ? ns : nf;
-      const q = LY.pos(e.side, k, cnt), x = q.x, y = q.y, rot = q.rot;
+      const q = LY.pos(e.side, k, cnt);
+      const g0 = P.seg.get(e.uid);
+      if (DSPT.size > 60) DSPT.clear();
+      DSPT.set(e.uid, { x: q.x, y: q.y });
+      C0.push({ e, i, mine, x: q.x, y: q.y, rot: q.rot, g0, rx: !!(g0 && g0.rx), back: retHand(e, g0), c1: cols(e.id).c1 || "#ff9a4d" });
+    });
+    const cut = C0.filter((c) => !c.back), back = C0.filter((c) => c.back);
+    /* hàng bị chém: đối thủ (trên) trước, mình (dưới) sau ROW ms */
+    const rows = [];
+    for (const sd of ["a", "p"]) { const L = cut.filter((c) => c.e.side === sd); if (L.length) rows.push(L); }
+    const tCut0 = tRead, tGone = rows.length ? tCut0 + (rows.length - 1) * DT.ROW + DT.SWEEP + DT.SPLIT + DT.DISS : tRead;
+    const tBack = back.length ? tRead - 120 + DT.BACK : 0;
+    const tMain = Math.max(tGone, tBack);
+    const j = job(tMain + 6000);
+    DS.jobs.add(j);
+    j.onEnd((fast) => { DS.jobs.delete(j); if (fast) dsFinish(P); });
+    if (src) { try { lit7(src, sc, srcUid); } catch (e) {} }
+    /* nền tối nhẹ sau hàng lá phóng lớn (tắt dần khi lá cuối tan) */
+    const dim = j.add(document.createElement("div"));
+    dim.className = "mo-dim";
+    document.body.appendChild(dim);
+    const tDim = tMain + 120;
+    dim.animate([{ opacity: 0 }, { opacity: 1, offset: DT.LIFT / tDim }, { opacity: 1, offset: Math.max(DT.LIFT / tDim, (tMain - 380) / tDim) }, { opacity: 0 }], { duration: tDim * SPD, fill: "forwards" });
+    /* nhãn đầu nhịp: trên hàng lá trên cùng */
+    const sn = srcUid ? nmOf((anyC(srcUid) || {}).id) : "";
+    const topY = LY.yOf(nf ? "a" : "p") - Hc / 2 - 22;
+    const hd = tagEl(j, "actag dch", innerWidth / 2, topY, 220, 26, "#ff9a4d", `<b><em>VỨT BỎ${n > 1 ? " ×" + n : ""}</em>${sn ? " · " + esc(short(sn, 16)) : ""}</b>`);
+    tl(hd, [{ t: 0, x: innerWidth / 2, y: topY + 8, s: 0.7, o: 0 }, { t: 200, x: innerWidth / 2, y: topY, s: 1, o: 1 }, { t: tRead + 200, x: innerWidth / 2, y: topY, s: 1, o: 1 }, { t: tRead + 420, x: innerWidth / 2, y: topY - 8, s: 0.9, o: 0 }], tRead + 420);
+    for (const c of C0) {
+      const { e, i, mine, x, y, rot, c1, rx } = c;
       const fr = (mine && hMap && hMap.get(e.uid)) || (mine ? zpt("hand") : zpt("avFoe") || zpt("oppSub")) || { x, y: y + 80, w: 46 };
-      const g = j.add(ghost({ x, y, w: Wc, h: Hc }, liteId(e.id), "acd"));
+      const g = (c.g = j.add(ghost({ x, y, w: Wc, h: Hc }, liteId(e.id), "acd")));
       g.style.opacity = "0";
       g.style.zIndex = String(41 + i);
       const s0 = Math.min(1, (fr.w || 46) / Wc), dx = fr.x - x, dy = fr.y - y;
-      const c1 = cols(e.id).c1 || "#ff9a4d", g0 = P.seg.get(e.uid), rx = !!(g0 && g0.rx);
       htap("HX04", { uid: e.uid, id: e.id, side: e.side });
-      tap("disc", { uid: e.uid, id: e.id, side: e.side, rx: rx ? 1 : 0, w: Wc, x: Math.round(x), y: Math.round(y) });
-      const go = () => {
+      tap("disc", { uid: e.uid, id: e.id, side: e.side, rx: rx ? 1 : 0, back: c.back ? 1 : 0, w: Wc, x: Math.round(x), y: Math.round(y) });
+      requestAnimationFrame(() => {
         if (j.dead) return;
         g.style.opacity = "";
         g.animate([{ transform: `translate(${dx}px,${dy}px) scale(${s0})${mine ? "" : " rotateY(90deg)"}`, opacity: 0.6 }, { transform: `translate(0,-8px) scale(1.06) rotate(${rot}deg)`, opacity: 1, offset: 0.7 }, { transform: `rotate(${rot}deg)`, opacity: 1 }], { duration: DT.LIFT * SPD, delay: i * 60 * SPD, easing: "cubic-bezier(.2,.8,.3,1)", fill: "both" });
-      };
-      requestAnimationFrame(go);
-      j.at(DT.LIFT + i * 60 + 90, () => { glow(x, y, c1, Wc * 1.4, 0.4, 0.45); tap("disc:big", { uid: e.uid, w: Math.round(g.getBoundingClientRect().width) }); });
-      const tb = tRead + i * gap;
-      /* phản ứng (Khi Bị Vứt Bỏ): ấn phản ứng loé trên lá trước khi cháy */
-      if (rx) j.at(tb - 200, () => { ring(x, y, c1, Wc * 1.25, 0.45, 0.95); glow(x, y, c1, Wc * 1.8, 0.45, 0.7); const t = tagEl(j, "actag sm", x, y + Hc / 2 + 14, 130, 20, c1, `<b><em>KHI BỊ VỨT BỎ</em></b>`); tl(t, [{ t: 0, x, y: y + Hc / 2 + 18, s: 0.7, o: 0 }, { t: 160, x, y: y + Hc / 2 + 14, s: 1, o: 1 }, { t: 700, x, y: y + Hc / 2 + 14, s: 1, o: 1 }, { t: 860, x, y: y + Hc / 2 + 8, s: 0.9, o: 0 }], 860); });
-      j.at(tb, () => burnCard(j, g, e, x, y, Wc, Hc, rot, mine, rx ? c1 : null, pile));
-      const land = tb + DT.BURN + DT.SOUL;
-      P.land.set(e.uid, land);
-      j.at(land, () => {
-        ring(pile.x, pile.y, rx ? c1 : "#9a46ff", 50, 0.42, 0.9);
-        glow(pile.x, pile.y, rx ? c1 : "#9a46ff", 80, 0.4, 0.6);
-        try { pulse("#btnPiles", [{ transform: "scale(1.25)" }, { transform: "scale(1)" }], 300); } catch (er) {}
-        htap("HX04:grave", { uid: e.uid });
-        tap("disc:grave", { uid: e.uid });
-        if (g0) rebound(P, j, e, g0, pile);
       });
-    });
-    const tEnd = tLast + DT.BURN + DT.SOUL + (P.seg.size ? DT.BACK + 500 : 200);
+      j.at(DT.LIFT + i * 60 + 90, () => { glow(x, y, c1, Wc * 1.4, 0.4, 0.45); tap("disc:big", { uid: e.uid, w: Math.round(g.getBoundingClientRect().width) }); });
+      /* phản ứng (Khi Bị Vứt Bỏ): ấn phản ứng loé trên lá trước nhát chém */
+      if (rx) j.at(tRead - 420, () => { ring(x, y, c1, Wc * 1.25, 0.45, 0.95); glow(x, y, c1, Wc * 1.8, 0.45, 0.7); const t = tagEl(j, "actag sm", x, y + Hc / 2 + 14, 130, 20, c1, `<b><em>KHI BỊ VỨT BỎ</em></b>`); tl(t, [{ t: 0, x, y: y + Hc / 2 + 18, s: 0.7, o: 0 }, { t: 160, x, y: y + Hc / 2 + 14, s: 1, o: 1 }, { t: 640, x, y: y + Hc / 2 + 14, s: 1, o: 1 }, { t: 800, x, y: y + Hc / 2 + 8, s: 0.9, o: 0 }], 800); });
+    }
+    /* lá về lại tay: bay thẳng từ chỗ đang hiện về đúng ô trên tay (không chém, không qua Mộ) */
+    back.forEach((c, k) => j.at(tRead - 120 + k * 70, () => flyHome(P, j, c, Wc, Hc)));
+    /* MỘT nhát chém cho mỗi hàng */
+    rows.forEach((L, r) => j.at(tCut0 + r * DT.ROW, () => slashRow(P, j, L, Wc, Hc, r)));
+    const tEnd = tMain + (P.seg.size ? DT.BACK + 500 : 200);
     live(tEnd + 200);
     try { FX_UNTIL = Math.max(FX_UNTIL || 0, performance.now() + (tEnd + 200) * SPD); } catch (e) {}
     j.at(tEnd, () => { dsFinish(P); j.fin(false); });
-    /* bước plan8 bị giữ (triệu hồi lá vứt bỏ) đến sau -> rebound gọi lại */
     P.go = null;
   }
-  /* cháy từ dưới lên (bitmap đúng khung), tàn lửa; hồn (ảnh nhân vật) bay vào Mộ */
-  function burnCard(j, g, e, x, y, w, h, rot, mine, rc1, pile) {
-    const HK = W.HXG && HXG.kit;
-    const card = g.firstElementChild, art = g.querySelector("img.art");
-    let so = null;
-    if (HK && !lite()) {
-      let bmp = HK.cardBmp(card) || HK.frameBmp(e.id, w, h, false);
-      /* gpu71: lá phóng lớn -> cháy trên bitmap nửa độ phân giải (tính theo điểm ảnh mỗi khung: nhẹ hơn 4×, nhìn không khác) */
-      if (bmp && bmp.width > 260) { const c2 = document.createElement("canvas"); c2.width = Math.round(bmp.width / 2); c2.height = Math.round(bmp.height / 2); c2.getContext("2d").drawImage(bmp, 0, 0, c2.width, c2.height); bmp = c2; }
-      if (art && art.complete && art.naturalWidth) {
-        so = HK.soulFrom(art, rc1 || cols(e.id).c1);
-        if (so) { j.add(so.d); so.d.style.opacity = "0"; so.d.animate([{ transform: "none", opacity: 0 }, { transform: "translate(-4px,-22px) rotate(-5deg) scale(1.1)", opacity: 1, offset: 0.5 }, { transform: "translate(-8px,-34px) rotate(-7deg) scale(1.14)", opacity: 1 }], { duration: 300, easing: "cubic-bezier(.2,.8,.3,1)", fill: "both" }); }
-      }
-      g.style.visibility = "hidden";
-      if (bmp) HK.dissolve(bmp, x, y, w, h, { rot: (rot * Math.PI) / 180, life: 0.7, upd: (p, dt, u) => { if (u > 0.04 && u < 0.92 && Math.random() < 0.7) E6({ x: x + rnd(-w / 2, w / 2), y: y + h / 2 - u * h * 1.05, vx: rnd(-20, 20), vy: rnd(-120, -50), c: ["#ff6a1f", "#ffd27a", "#ff3a00"][(Math.random() * 3) | 0], kind: 0, s0: rnd(5, 10), s1: 1, drag: 0.5, dur: rnd(0.35, 0.6), a: 0.9 }); } });
-    } else {
-      try { g.animate([{ opacity: 1, filter: "brightness(1)" }, { opacity: 0, filter: "brightness(2.2) sepia(1)", transform: `translateY(-20px) rotate(${rot}deg) scale(.9)` }], { duration: DT.BURN + 200, fill: "forwards" }); } catch (x) {}
-      try { FX.ash(x, y, 10); } catch (x) {}
+  /* một nhát chém quét qua cả hàng lá (L: lá cùng phe), tách đôi -> tan thành tro */
+  function slashRow(P, j, L, Wc, Hc, r) {
+    const a = (ANG * Math.PI) / 180, ca = Math.cos(a), sa = Math.sin(a);
+    const xs = L.map((c) => c.x), x0 = Math.min(...xs) - Wc / 2 - 26, x1 = Math.max(...xs) + Wc / 2 + 26;
+    const cy = L.reduce((s, c) => s + c.y, 0) / L.length, cx = (x0 + x1) / 2, len = (x1 - x0) / ca;
+    const lt = lite();
+    /* 1. vệt chém vẽ sẵn (sprite 4×4) trải dọc nhát chém, màu bạc sáng */
+    const u = (typeof v16Pre === "function" && v16Pre("vet_chem")) || "";
+    if (u) {
+      const sh = Math.round(clamp(len * 0.36, Hc * 0.55, Hc * 1.05));
+      const d = j.add(document.createElement("div"));
+      d.className = "ds-sl";
+      d.style.cssText = `left:${(cx - len * 0.53).toFixed(1)}px;top:${(cy - sh / 2).toFixed(1)}px;width:${(len * 1.06).toFixed(1)}px;height:${sh}px;transform:rotate(${ANG}deg)`;
+      /* khung sprite là vệt cong đứng -> xoay 90° để vệt cong nằm dọc theo nhát chém (cong vồng lên như một đường kiếm) */
+      d.innerHTML = `<span class="v16-sp" style="background-image:url('${u}');width:${sh}px;height:${(len * 1.06).toFixed(1)}px;left:${((len * 1.06 - sh) / 2).toFixed(1)}px;top:${((sh - len * 1.06) / 2).toFixed(1)}px"></span>`;
+      document.body.appendChild(d);
+      try { v16Bind(d.firstElementChild, 460, 2, 15, false, false); } catch (e) {}
+      d.animate([{ opacity: 0 }, { opacity: 1, offset: 0.12 }, { opacity: 1, offset: 0.6 }, { opacity: 0 }], { duration: 520 * SPD, fill: "both" });
     }
-    glow(x, y, "#ff6a1f", w * 2, 0.8, 0.45);
-    try { if (window.MO) MO.snd("v", e.id, elOf(e.id)); else SFX.fam("discard", { el: elOf(e.id) }); } catch (er) {} /* gpu71: tiếng riêng theo lá bị vứt */
-    htap("HX04:burn", { uid: e.uid });
-    j.at(jnow(j) + DT.BURN, () => {
-      const from = so ? { x: so.x, y: so.y - 34 } : { x, y: y - 20 };
-      const dx = pile.x - from.x, dy = pile.y - from.y, c = rc1 || "#b98aff";
-      if (so) {
-        const a = so.d.animate([{ transform: "translate(-8px,-34px) rotate(-7deg) scale(1.14)", opacity: 1 }, { transform: `translate(${(dx * 0.45).toFixed(1)}px,${(dy * 0.45 - 50).toFixed(1)}px) rotate(${dx < 0 ? -14 : 14}deg) scale(.75)`, opacity: 0.95, offset: 0.5 }, { transform: `translate(${dx.toFixed(1)}px,${dy.toFixed(1)}px) scale(.25)`, opacity: 0 }], { duration: DT.SOUL, easing: "cubic-bezier(.45,0,.4,1)", fill: "both" });
-        a.onfinish = () => so.d.remove();
-      }
-      trail(from, pile, 60, 0, DT.SOUL, [c, "#ffffff"], 8);
+    /* 2. lưỡi sáng: lõi trắng quét trái -> phải */
+    const bl = j.add(document.createElement("div"));
+    bl.className = "ds-bl";
+    bl.style.cssText = `left:${(cx - len / 2).toFixed(1)}px;top:${cy.toFixed(1)}px;width:${len.toFixed(1)}px`;
+    document.body.appendChild(bl);
+    bl.animate([{ transform: `rotate(${ANG}deg) scaleX(0)`, opacity: 1 }, { transform: `rotate(${ANG}deg) scaleX(1)`, opacity: 1, offset: 0.42 }, { transform: `rotate(${ANG}deg) scaleX(1) scaleY(.35)`, opacity: 0 }], { duration: DT.SWEEP * 2.2 * SPD, easing: "cubic-bezier(.3,.8,.3,1)", fill: "both" });
+    try { SFX.play("slash", 1); } catch (e) {}
+    try { P6.kit.shake(lt ? 0 : 3, 0, 1); } catch (e) {}
+    glow(cx, cy, "#ffffff", Math.min(len * 0.3, 140), 0.16, 0.4);
+    tap("disc:slash", { row: r, n: L.length, side: L[0].e.side, x0: Math.round(x0), x1: Math.round(x1), y: Math.round(cy) });
+    /* 3. từng lá: tách đôi đúng lúc lưỡi chém đi qua */
+    L.forEach((c, k) => {
+      const dt = Math.round(((c.x - x0) / (x1 - x0)) * DT.SWEEP * 0.9);
+      const dy0 = (c.x - cx) * Math.tan(a) + (cy - c.y); /* đường chém đi qua lá: lệch dọc so với tâm lá */
+      j.at(jnow(j) + dt, () => splitCard(P, j, c, Wc, Hc, a, dy0, k));
     });
   }
-  /* phản ứng sau khi lá vào Mộ */
-  function rebound(P, j, e, g0, pile) {
+  function splitCard(P, j, c, w, h, a, dy0, k) {
+    const { e, g, x, y, rot, c1 } = c;
+    const ca = Math.cos(a), sa = Math.sin(a), lt = lite();
+    /* tia lửa bắn dọc lưỡi chém tại lá */
+    const cxp = x - sa * dy0 * 0, cyp = y + dy0;
+    for (let i = 0, nn = kN(lt ? 6 : 16); i < nn; i++) { const sp = rnd(160, 420), da = rnd(-0.35, 0.35); E6({ x: cxp + rnd(-w * 0.4, w * 0.4), y: cyp + rnd(-3, 3), vx: Math.cos(a + da) * sp, vy: Math.sin(a + da) * sp - rnd(0, 60), gy: 380, c: ["#ffffff", "#fff1b8", "#bfefff", "#ffd27a"][i % 4], kind: 0, s0: rnd(3, 6), s1: 0.5, drag: 0.9, dur: rnd(0.25, 0.5), a: 1 }); }
+    glow(x, cyp, "#ffffff", w * 0.6, 0.14, 0.5);
+    htap("HX04:burn", { uid: e.uid });
+    tap("disc:cut", { uid: e.uid });
+    if (!g || !g.isConnected) return;
+    /* đường chém trong toạ độ của lá (lá xoay rot) */
+    const t = Math.tan(a - (rot * Math.PI) / 180), yL = clamp(50 + ((dy0 - (w / 2) * t) / h) * 100, 12, 88), yR = clamp(50 + ((dy0 + (w / 2) * t) / h) * 100, 12, 88);
+    const clipT = `polygon(0 0,100% 0,100% ${yR.toFixed(1)}%,0 ${yL.toFixed(1)}%)`, clipB = `polygon(0 ${yL.toFixed(1)}%,100% ${yR.toFixed(1)}%,100% 100%,0 100%)`;
+    const nx = -sa, ny = ca, D = Math.max(6, h * 0.05), S = w * 0.07;
+    const halves = [[clipT, -1], [clipB, 1]].map(([cp, sg]) => {
+      const hv = j.add(g.cloneNode(true));
+      hv.classList.add("ds-h");
+      hv.style.clipPath = cp; hv.style.webkitClipPath = cp;
+      hv.style.transform = `rotate(${rot}deg)`;
+      document.body.appendChild(hv);
+      const tx = nx * D * sg + ca * S * -sg, ty = ny * D * sg + sa * S * -sg, rr = rot + sg * 5;
+      hv.animate([{ transform: `rotate(${rot}deg)`, filter: "brightness(1.9)" }, { transform: `translate(${tx.toFixed(1)}px,${ty.toFixed(1)}px) rotate(${rr}deg)`, filter: "brightness(1.15)" }], { duration: DT.SPLIT * SPD, easing: "cubic-bezier(.15,.85,.3,1)", fill: "both" });
+      return { hv, cp, tx, ty, rr, sg };
+    });
+    g.style.visibility = "hidden";
+    /* tan rã hai nửa thành tro (bitmap đúng khung); mức Nhẹ: mờ + tro */
+    j.at(jnow(j) + DT.SPLIT, () => {
+      const HK = W.HXG && HXG.kit, card = g.firstElementChild;
+      let bmp = null;
+      if (HK && !lt) { try { bmp = HK.cardBmp(card) || HK.frameBmp(e.id, w, h, false); } catch (er) { bmp = null; } }
+      if (bmp && bmp.width > 260) { const c2 = document.createElement("canvas"); c2.width = Math.round(bmp.width / 2); c2.height = Math.round(bmp.height / 2); c2.getContext("2d").drawImage(bmp, 0, 0, c2.width, c2.height); bmp = c2; }
+      const ash = [c1, "#8a8296", "#cfc6d8", "#ffd27a"];
+      for (const H of halves) {
+        const hx = x + H.tx, hy = y + H.ty;
+        if (bmp) {
+          const bw = bmp.width, bh = bmp.height, cv = document.createElement("canvas"); cv.width = bw; cv.height = bh;
+          const cx2 = cv.getContext("2d"), L0 = (yL / 100) * bh, R0 = (yR / 100) * bh;
+          cx2.beginPath(); if (H.sg < 0) { cx2.moveTo(0, 0); cx2.lineTo(bw, 0); cx2.lineTo(bw, R0); cx2.lineTo(0, L0); } else { cx2.moveTo(0, L0); cx2.lineTo(bw, R0); cx2.lineTo(bw, bh); cx2.lineTo(0, bh); }
+          cx2.closePath(); cx2.clip(); cx2.drawImage(bmp, 0, 0);
+          H.hv.style.visibility = "hidden";
+          HK.dissolve(cv, hx, hy, w, h, { rot: (H.rr * Math.PI) / 180, life: DT.DISS / 1000, upd: (p, d2, u) => { if (u > 0.04 && u < 0.95 && Math.random() < 0.6) E6({ x: hx + rnd(-w / 2, w / 2), y: hy + H.sg * rnd(0, h * 0.4) + h * 0.2 - u * h * 0.6, vx: rnd(-30, 30) + H.sg * 0, vy: rnd(-110, -40), c: ash[(Math.random() * ash.length) | 0], kind: 0, s0: rnd(3, 8), s1: 1, drag: 0.5, dur: rnd(0.4, 0.75), a: 0.85 }); } });
+        } else {
+          try { H.hv.animate([{ opacity: 1, filter: "brightness(1.15)" }, { opacity: 0, filter: "brightness(1.6) blur(3px) grayscale(1)", transform: `translate(${H.tx.toFixed(1)}px,${(H.ty - 16).toFixed(1)}px) rotate(${H.rr}deg) scale(.94)` }], { duration: DT.DISS * SPD, easing: "ease-in", fill: "forwards" }); } catch (er) {}
+          try { FX.ash(hx, hy, 8); } catch (er) {}
+        }
+      }
+      try { if (window.MO) MO.snd("v", e.id, elOf(e.id)); else SFX.fam("discard", { el: elOf(e.id) }); } catch (er) {} /* tiếng riêng theo lá bị vứt, lúc lá tan */
+    });
+    /* tan hết: không còn gì; phản ứng diễn từ đúng chỗ lá vừa tan */
+    j.at(jnow(j) + DT.SPLIT + DT.DISS, () => {
+      for (const H of halves) H.hv.remove();
+      htap("HX04:grave", { uid: e.uid });
+      tap("disc:gone", { uid: e.uid });
+      if (c.g0) rebound(P, j, e, c.g0, { x, y });
+    });
+  }
+  /* lá bị vứt nhưng về lại tay: từ chỗ đang hiện bay thẳng về đúng ô trên tay */
+  function flyHome(P, j, c, w, h) {
+    const { e, g, x, y, rot, c1, mine } = c, u = e.uid;
+    const tq = mine ? rc(hcOf(u)) || zpt("hand") : zpt("avFoe") || zpt("oppSub");
+    tap("disc:home", { uid: u });
+    if (!g || !tq) { showHand(u, c1); tap("disc:land", { uid: u, to: "hand" }); return; }
+    const s1 = (tq.w || 46) / w, dx = tq.x - x, dy = tq.y - y;
+    ring(x, y, c1, w * 0.9, 0.35, 0.8); glow(x, y, c1, w * 0.7, 0.3, 0.4);
+    try { say(x, y - h / 2 - 10, "TRỞ LẠI TAY", "#ffd6f0"); } catch (er) {}
+    g.animate([{ transform: `rotate(${rot}deg)`, opacity: 1 }, { transform: `translate(${(dx * 0.45).toFixed(1)}px,${(dy * 0.45 - 36).toFixed(1)}px) rotate(${(rot * 0.4).toFixed(1)}deg) scale(${((1 + s1) / 2).toFixed(3)})`, opacity: 1, offset: 0.5 }, { transform: `translate(${dx.toFixed(1)}px,${dy.toFixed(1)}px) scale(${s1.toFixed(3)})`, opacity: mine ? 1 : 0.2 }], { duration: DT.BACK * SPD, easing: "cubic-bezier(.45,0,.3,1)", fill: "forwards" });
+    trail({ x, y }, tq, 60, 0, DT.BACK, [c1, "#ffffff"], 8);
+    try { if (window.MO) MO.snd("v", e.id, elOf(e.id)); SFX.fam("bounce", { el: elOf(e.id), delay: 0.2 }); } catch (er) {}
+    j.at(jnow(j) + DT.BACK, () => {
+      g.style.visibility = "hidden";
+      showHand(u, c1);
+      const x2 = c.g0 && c.g0.rx && c.g0.rx.chg ? new Map(c.g0.rx.chg.map((z) => [z[0], z])).get(u) : null, el = hcOf(u);
+      if (x2 && el) { try { if (x2[1]) P6.stat({ el, k: "pow", v1: parseInt((el.querySelector(".pwh") || {}).textContent, 10), v0: parseInt((el.querySelector(".pwh") || {}).textContent, 10) - x2[1], uid: u }); if (x2[2]) P6.stat({ el, k: "cost", v1: parseInt((el.querySelector(".cst") || {}).textContent, 10), v0: parseInt((el.querySelector(".cst") || {}).textContent, 10) - x2[2], uid: u, i: 1 }); } catch (er) {} }
+      tap("disc:land", { uid: u, to: "hand" });
+      if (c.g0) rebound(P, j, e, c.g0, tq, true);
+    });
+  }
+  /* phản ứng sau khi lá tan (o: điểm lá vừa tan / về tay); selfDone: lá đã tự về tay */
+  function rebound(P, j, e, g0, o, selfDone) {
     const t0 = jnow(j), id = e.id, c1 = cols(id).c1 || "#ffd65a", rx = g0.rx, chg = new Map(((rx && rx.chg) || []).map((x) => [x[0], x]));
     const fw = Math.round(clamp(innerWidth * 0.18, 60, 84));
     const flyOut = (u, to, k) => {
@@ -936,20 +1042,20 @@
       j.at(t0 + 120 + k * 90, () => {
         const tq = mineH ? rc(hcOf(u)) || zpt("hand") : rc(mcOf(u));
         if (!tq) { if (mineH) showHand(u, c1); else showBoard(u); return; }
-        /* gpu71: lá từ Mộ ra chiến địa MỌC LÊN tại ô (không bay từ chồng Mộ) */
+        /* lá ra chiến địa MỌC LÊN tại ô */
         if (!mineH && window.MO && MO.rise) { showBoard(u); MO.rise(u, { from: "grave", src: e.uid }); tap("disc:back", { uid: u, to }); j.at(jnow(j) + MO.RISE * 0.8, () => { landBoard(P, u, c1); tap("disc:land", { uid: u, to }); }); return; }
-        const f = face(j, cid, pile.x, pile.y, fw, c1, "reb");
+        const f = face(j, cid, o.x, o.y, fw, c1, "reb");
         const s1 = (tq.w || fw) / fw;
-        tl(f, [{ t: 0, x: pile.x, y: pile.y, s: 0.25, o: 0 }, { t: 160, x: pile.x, y: pile.y - 40, s: 1.05, o: 1, e: "cubic-bezier(.2,.8,.3,1)" }, { t: 220, x: pile.x, y: pile.y - 44, s: 1 }, ...arc({ x: pile.x, y: pile.y - 44 }, tq, 80, 220, DT.BACK, { s0: 1, s1, r0: -6, r1: 0 }), { t: DT.BACK + 40, x: tq.x, y: tq.y, s: s1, o: 0 }], DT.BACK + 40);
-        glow(pile.x, pile.y - 30, c1, 90, 0.4, 0.7); ring(pile.x, pile.y - 30, c1, 60, 0.4, 0.9);
-        trail({ x: pile.x, y: pile.y - 44 }, tq, 80, 220, DT.BACK, [c1, "#ffffff"], 8);
+        tl(f, [{ t: 0, x: o.x, y: o.y, s: 0.25, o: 0 }, { t: 160, x: o.x, y: o.y - 30, s: 1.05, o: 1, e: "cubic-bezier(.2,.8,.3,1)" }, { t: 220, x: o.x, y: o.y - 34, s: 1 }, ...arc({ x: o.x, y: o.y - 34 }, tq, 80, 220, DT.BACK, { s0: 1, s1, r0: -6, r1: 0 }), { t: DT.BACK + 40, x: tq.x, y: tq.y, s: s1, o: 0 }], DT.BACK + 40);
+        glow(o.x, o.y - 20, c1, 60, 0.35, 0.45); ring(o.x, o.y - 20, c1, 50, 0.4, 0.8);
+        trail({ x: o.x, y: o.y - 34 }, tq, 80, 220, DT.BACK, [c1, "#ffffff"], 8);
         tap("disc:back", { uid: u, to });
         j.at(jnow(j) + DT.BACK, () => {
           if (mineH) {
             showHand(u, c1);
             const x = chg.get(u), el = hcOf(u);
             if (x && el) { try { if (x[1]) P6.stat({ el, k: "pow", v1: parseInt((el.querySelector(".pwh") || {}).textContent, 10), v0: parseInt((el.querySelector(".pwh") || {}).textContent, 10) - x[1], uid: u }); if (x[2]) P6.stat({ el, k: "cost", v1: parseInt((el.querySelector(".cst") || {}).textContent, 10), v0: parseInt((el.querySelector(".cst") || {}).textContent, 10) - x[2], uid: u, i: 1 }); } catch (er) {} }
-            try { say(tq.x, tq.y - (tq.h || 70) * 0.7, u === e.uid ? "TRỞ LẠI TAY" : "+1 THẺ", "#ffd6f0"); } catch (er) {}
+            try { say(tq.x, tq.y - (tq.h || 70) * 0.7, "+1 THẺ", "#ffd6f0"); } catch (er) {}
           } else {
             showBoard(u);
             landBoard(P, u, c1);
@@ -959,7 +1065,7 @@
       });
     };
     let k = 0;
-    if (g0.self) flyOut(e.uid, g0.self, k++);
+    if (g0.self === "board" && !selfDone) flyOut(e.uid, "board", k++);
     for (const u of g0.hand) flyOut(u, "hand", k++);
     for (const u of g0.board) flyOut(u, "board", k++);
   }

@@ -60,3 +60,11 @@ body.rm .acf, body.rm .actag, body.rm .acpile, body.rm .acvs, body.rm .acp, body
 .acvs.sm70 .sum { font-size: 20px; min-width: 40px; }
 .acvs.sm70 .cmp { font-size: 22px; }
 .acvs.sm70 .mid small { font-size: 8px; }
+/* gpu72: VỨT BỎ = CHÉM TAN — vệt chém vẽ sẵn (v16 vet_chem) trải dọc nhát chém, lưỡi sáng quét, hai nửa lá tách theo đường chém */
+.ds-sl { position: fixed; z-index: 52; pointer-events: none; transform-origin: 50% 50%; filter: saturate(.35) brightness(1.55) drop-shadow(0 0 6px rgba(220,245,255,.85)); mix-blend-mode: screen; }
+.ds-sl > .v16-sp { position: absolute; aspect-ratio: auto; transform: rotate(-90deg); }
+.ds-bl { position: fixed; z-index: 53; height: 4px; margin-top: -2px; pointer-events: none; transform-origin: 0 50%; border-radius: 3px;
+  background: linear-gradient(90deg, rgba(255,255,255,0), #fff 18%, #fff 70%, #dff6ff 88%, rgba(191,239,255,0));
+  box-shadow: 0 0 6px 1px #fff, 0 0 16px 4px rgba(159,230,255,.85), 0 0 34px 8px rgba(255,236,170,.35); }
+.fxg.acd.ds-h { will-change: transform, filter; }
+body.rm .ds-sl, body.rm .ds-bl, body.rm .fxg.acd.ds-h { display: none !important; }
