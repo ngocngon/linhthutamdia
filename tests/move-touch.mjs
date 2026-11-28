@@ -141,6 +141,48 @@ try {
     await page.evaluate(u => { G.q.p.length = 0; E.queueMove(G, "p", u, 1); const c = E.mk(G, "da", "p"); G.hand.p = [c]; }, U.c);
     eq(await page.evaluate(() => [0, 1].map(li => G.locs[li].cards.p.length).join()), "3,0");
   });
+  /* gpu71h: chạm thật trên điện thoại — ngón tay giữ ~120-200 ms và xê dịch vài px (Chrome Android). Trước đây thẻ nghiêng theo ngón tay (gpu-hov)
+     làm Chrome giao click cho .slot cha -> mở bảng chiến địa thay vì thẻ. */
+  async function ptap(p, dur = 160, jit = 3) {
+    await touch("touchStart", p.x, p.y); await page.waitForTimeout(dur / 2);
+    await touch("touchMove", p.x + jit, p.y + jit); await page.waitForTimeout(dur / 2);
+    await touch("touchEnd"); await page.waitForTimeout(350);
+  }
+  const lookNow = () => page.evaluate(() => look ? look.kind + ":" + (look.kind === "card" ? look.uid : look.li) : "");
+  const clr = () => page.evaluate(() => { look = null; sel = null; moveSel = null; render(); }).then(() => page.waitForTimeout(250));
+  await test("Chạm (giữ + xê dịch) thẻ trên bàn -> bảng thông tin THẺ (của mình / đối thủ / dời được / có buff / duy trì / úp), không mở bảng chiến địa", async () => {
+    const onId = await page.evaluate(() => Object.keys(C).find(k => C[k].t === "on" && C[k].x && /chiến địa/.test(C[k].x)) || Object.keys(C).find(k => C[k].t === "on"));
+    const U = await scene([["mv", "dahanh", 0], ["da", "da", 0], ["on", onId, 1], ["f1", "da", 1, "a"], ["f2", "thachquai", 2, "a"], ["fd", "da", 2, "a"]]);
+    await page.evaluate((U) => { const f = E.find(G, U.da); f.inst.bonus = 3; E.find(G, U.fd).inst.rev = false; render(); }, U); await page.waitForTimeout(500);
+    for (const k of ["mv", "da", "on", "f1", "f2", "fd"]) for (const [dur, jit] of [[0, 0], [140, 2], [220, 5]]) {
+      await clr(); const p = await cardAt(U[k]); ok(p, "có thẻ " + k);
+      await ptap(p, dur, jit);
+      const l = await lookNow(), lp = await page.evaluate(() => LOCP.li);
+      if (k === "fd") ok(!l.startsWith("loc") && lp === -1, `thẻ úp ${dur}ms: không mở bảng chiến địa (${l})`);
+      else eq(l, "card:" + U[k], `thẻ ${k} chạm ${dur}ms/${jit}px`);
+      eq(await moves(), "", "chạm không tạo lệnh dời");
+    }
+  });
+  await test("Chạm ô chiến địa (.locw) -> bảng chiến địa; chạm ô trống không chọn gì -> không mở; có thẻ tay đang chọn -> đặt", async () => {
+    const U = await scene([["da", "da", 0]]); await page.evaluate(() => { const c = E.mk(G, "da", "p"); G.hand.p = [c]; G.energy.p = 10; render(); }); await page.waitForTimeout(300);
+    for (const li of [0, 1, 2]) { await clr(); await ptap(await ctr(`#board [data-lane="${li}"] .locw`)); eq(await lookNow(), "loc:" + li, "chạm ô chiến địa " + li); }
+    await clr();
+    for (const li of [0, 1, 2]) { await ptap(await ctr(`#board [data-lane="${li}"] .side.me .slot:last-child`)); eq(await lookNow(), "", "chạm ô trống chiến địa " + li); eq(await page.evaluate(() => LOCP.li), -1); }
+    await ptap(await ctr(`#board [data-lane="1"] .side.opp .slot`)); eq(await lookNow(), "", "chạm ô trống phía đối thủ");
+    /* bảng thẻ đang mở + chạm ô trống -> đóng, không chuyển sang bảng chiến địa */
+    await ptap(await cardAt(U.da)); eq(await lookNow(), "card:" + U.da); await page.waitForTimeout(500);
+    await ptap(await ctr(`#board [data-lane="2"] .side.me .slot:last-child`)); ok(!(await lookNow()).startsWith("loc"), "không mở bảng chiến địa");
+    await clr(); await page.evaluate(() => { sel = G.hand.p[0].uid; render(); }); await page.waitForTimeout(250); /* thẻ tay đang chọn */
+    await ptap(await ctr(`#board [data-lane="2"] .side.me .slot:last-child`));
+    eq(await page.evaluate(() => G.q.p.filter(a => a.t === "play" && a.li === 2).length), 1, "đặt vào chiến địa 3"); eq(await lookNow(), "");
+  });
+  await test("Kéo thẻ dời được bằng ngón tay vẫn dời (hiện ngay ở đích); sau đó chạm thẻ vẫn mở bảng thông tin", async () => {
+    const U = await scene([["c", "dahanh", 0], ["x", "da", 2]]); await page.waitForTimeout(400);
+    await swipe(await cardAt(U.c), await laneMe(1)); eq(await moves(), U.c + ">1"); eq(await laneOf(U.c), 1);
+    await clr(); await ptap(await cardAt(U.c)); eq(await lookNow(), "card:" + U.c, "chạm thẻ đang chờ dời");
+    await clr(); await ptap(await cardAt(U.x)); eq(await lookNow(), "card:" + U.x, "chạm thẻ không dời được");
+    eq(await moves(), U.c + ">1", "chạm không đổi lệnh dời");
+  });
   ok(!errors.length, errors.join("\n"));
 } catch (e) { fails.push("ui: " + e.message); console.error(e); }
 finally { await browser.close(); server.close(); }
