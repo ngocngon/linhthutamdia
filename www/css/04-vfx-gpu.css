@@ -1662,3 +1662,19 @@ body.rm .l51-bg, body.rm .l51-k, body.rm .l51-c, body.rm .l51-sw { display: none
 .an51 > b { z-index: 1; font-family: var(--f-display); font-style: italic; font-weight: 900; font-size: 0.4em; line-height: 1; letter-spacing: 0.01em; color: #fff4dc; opacity: 0; text-shadow: 0.025em 0 #5c0711, -0.025em 0 #5c0711, 0 0.025em #5c0711, 0 -0.025em #5c0711, 0.018em 0.018em #5c0711, -0.018em 0.018em #5c0711, 0.018em -0.018em #5c0711, -0.018em -0.018em #5c0711, 0 0.05em 0.04em rgba(60, 0, 8, 0.7); }
 .an51.opp > b { font-size: 0.42em; }
 body.rm .an51 { display: none; }
+
+/* ==================== gpu72 (mục g): nền chiến địa Gió / Gương chạy trên compositor ====================
+   Trước: hoạt ảnh background-position vô hạn -> luồng chính tính style + vẽ lại lớp nền mỗi khung suốt trận (máy đo: ép dựng khung liên tục).
+   Nay: cùng dải màu vẽ MỘT lần lên lớp con to đúng bằng background-size cũ (200% / 220%), trượt bằng transform với cùng quãng đường,
+   cùng thời gian và nhịp (lớp mask của .bfx-aura vẫn cắt như cũ) -> hình y hệt, không vẽ lại. */
+.bfx-box.k-wind_move .bfx-aura,.bfx-box.k-mirror_clone .bfx-aura{background:none!important;animation:none!important;overflow:hidden}
+.bfx-box.k-wind_move .bfx-aura::before,.bfx-box.k-mirror_clone .bfx-aura::before{content:"";position:absolute;left:0;top:0;pointer-events:none;will-change:transform}
+.bfx-box.k-wind_move .bfx-aura::before{width:200%;height:200%;
+  background:repeating-linear-gradient(-18deg, transparent 0 18px, rgba(116, 255, 223, 0.18) 18px 24px, transparent 24px 42px);
+  animation:bfxWindStream72 2.8s linear infinite}
+.bfx-box.k-mirror_clone .bfx-aura::before{width:220%;height:220%;
+  background:linear-gradient(125deg, rgba(134, 216, 255, 0.08) 20%, rgba(210, 245, 255, 0.34) 50%, rgba(186, 136, 255, 0.14) 80%);
+  animation:bfxMirrorShimmer72 3.8s ease-in-out infinite alternate}
+/* background-position p% với ảnh nền k×khung = dời −(k−1)/k·p của chính lớp con */
+@keyframes bfxWindStream72{from{transform:translate3d(0,0,0)}to{transform:translate3d(-50%,-20%,0)}}
+@keyframes bfxMirrorShimmer72{from{transform:translate3d(0,-10.909%,0)}to{transform:translate3d(-54.545%,-43.636%,0)}}

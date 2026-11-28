@@ -23,7 +23,7 @@ const FX=(()=>{
   function tick(t){
     const dt=Math.min(.05,(t-last)/1000)/SPD;last=t;
     cx.setTransform(dpr,0,0,dpr,0,0);cx.globalCompositeOperation="source-over";cx.clearRect(0,0,cv.width/dpr+1,cv.height/dpr+1);/* b44-P: không đọc innerWidth/innerHeight mỗi khung (buộc tính bố cục) */cx.globalCompositeOperation="lighter";
-    ps=ps.filter(p=>(p.life-=dt/p.dur)>0);
+    {let w=0;for(let i=0;i<ps.length;i++){const p=ps[i];if((p.life-=dt/p.dur)>0)ps[w++]=p;}ps.length=w;}/* gpu72: lọc tại chỗ, không tạo mảng mới mỗi khung */
     for(const p of ps){try{
       if(p.delay>0){p.delay-=dt;p.life+=dt/p.dur;continue;}
       p.x+=p.vx*dt;p.y+=p.vy*dt;p.vy+=p.g*dt;
@@ -1552,8 +1552,13 @@ function aura(inst){const id=(E.ab(inst)&&C[E.ab(inst)])?E.ab(inst):inst.id;if(A
   /* b44-P: gom mọi animationstart của cùng một lượt phát sự kiện vào MỘT lần document.getAnimations() (trước: mỗi sự kiện gọi
      t.getAnimations() -> buộc tính lại kiểu/bố cục từng lần, hàng chục lần lúc màn phóng lớn bật lên). Sự kiện cùng một lượt cập nhật hoạt ảnh có
      timeStamp gần như trùng nhau (<4 ms) -> chỉ sự kiện đầu xử lý. Chỉ chỉnh hoạt ảnh CSS đã qua delay (như cũ). */
-  let spT=-1e9;document.addEventListener("animationstart",e=>{if(SPD===1)return;const ts=e.timeStamp||performance.now();if(Math.abs(ts-spT)<4)return;const lb=$("lobby");if(lb&&lb.classList.contains("on"))return;spT=ts;
-    try{for(const a of document.getAnimations()){if(!a.animationName||a.sp10)continue;const ct=a.currentTime==null?0:a.currentTime,dl=(a.effect&&a.effect.getTiming().delay)||0;if(ct+1<dl)continue;a.sp10=1;a.playbackRate=1/SPD;}}catch(x){}},true);})();
+  /* gpu72 (mục g): sự kiện animationstart phát TRONG bước vẽ khung (trước rAF) -> gọi getAnimations() ở đó buộc tính lại style+bố cục,
+     rồi rAF lại làm bẩn -> tính lần hai mỗi khung (hàm tốn nhất của luồng chính khi đo cả trận). Nay chỉ đánh dấu, xử lý MỘT lần ngay SAU khung
+     (MessageChannel: chạy liền sau bước vẽ, lúc style/bố cục vừa sạch) — cùng quy tắc như cũ (CSS animation đã qua delay -> playbackRate=1/SPD). */
+  let spQ=0;const spMC=new MessageChannel();
+  spMC.port1.onmessage=()=>{spQ=0;if(SPD===1)return;const lb=$("lobby");if(lb&&lb.classList.contains("on"))return;
+    try{for(const a of document.getAnimations()){if(!a.animationName||a.sp10)continue;const ct=a.currentTime==null?0:a.currentTime,dl=(a.effect&&a.effect.getTiming().delay)||0;if(ct+1<dl)continue;a.sp10=1;a.playbackRate=1/SPD;}}catch(x){}};
+  document.addEventListener("animationstart",()=>{if(SPD===1||spQ)return;spQ=1;spMC.port2.postMessage(0);},true);})();
 function setSpd10(v){store.spd=SPDV[v]?v:"vua";SPD=SPDV[store.spd];try{save();}catch(e){}}
 
 /* ===== v11: chiêu nhiều mục tiêu diễn đồng loạt; ảnh vẽ (sprite) cho vật thể/ấn ký/vụ nổ ===== */

@@ -837,13 +837,31 @@ function renderProfile(){renderAcc();
 /* ---- đồng hồ lượt 90s & dây cháy Marvel Snap (chỉ cập nhật chữ mỗi giây để nhẹ DOM) ---- */
 let _tPrevKey="",_tBW=0;addEventListener("resize",()=>{_tBW=0;},{passive:true});
 function resetTimer(armed){tLeft=TURN_SEC;tArmed=armed;tLast=0;tBeep=0;_tPrevKey="";paintTimer();}
-function paintTimer(){
+/* gpu72 (mục g): dây cháy đồng hồ lượt. Trước: cứ 0,1 s ghi transform mới + chuyển tiếp CSS 0,1 s -> mỗi lần là một chuyển tiếp mới phải
+   khởi động ở luồng chính => trình duyệt dựng khung luồng chính GẦN NHƯ MỌI KHUNG suốt lượt của người chơi (tính lại style mọi hoạt ảnh,
+   commit) đúng lúc người chơi kéo thẻ. Nay khi đồng hồ chạy: MỘT hoạt ảnh tuyến tính trên compositor từ vị trí hiện tại về 0 trong đúng số
+   giây còn lại (hình y như cũ: thanh co đều, đốm lửa trượt đều); chỉ dựng lại khi lệch (cộng giờ, dừng/mở bảng, đổi cỡ màn). */
+let _tA=null;
+function tAnimStop(fill,sp){if(!_tA)return;const a=_tA;_tA=null;
+  for(const el of [fill,sp]){if(!el)continue;el.style.transition="none";}
+  try{a.f.cancel();}catch(e){}try{a.s.cancel();}catch(e){}
+  requestAnimationFrame(()=>requestAnimationFrame(()=>{if(_tA)return;for(const el of [fill,sp])if(el)el.style.transition="";}));}
+function tAnimOk(prog){if(!_tA||_tA.bw!==_tBW||_tA.spd!==SPD)return false;const p=_tA.p0-(performance.now()-_tA.t0)/1000/TURN_SEC;return Math.abs(Math.max(0,p)-prog)<.006;}/* không gọi API hoạt ảnh mỗi nhịp (tự tính theo đồng hồ) */
+function tAnimStart(fill,sp,prog){if(_tA){try{_tA.f.cancel();}catch(e){}try{_tA.s.cancel();}catch(e){}}
+  const fs=`scaleX(${prog.toFixed(4)})`,tx=`translateX(${(prog*_tBW).toFixed(1)}px)`;fill.style.transition="none";sp.style.transition="none";fill.style.transform=fs;sp.style.transform=tx;
+  const d=Math.max(1,tLeft*1000)/((typeof SPD==="number"&&SPD>0)?SPD:1),o={duration:d,easing:"linear",fill:"forwards"};/* 05 nhân mọi WAAPI với SPD -> chia trước để chạy đúng giây thật */
+  _tA={p0:prog,bw:_tBW,spd:SPD,t0:performance.now(),f:fill.animate([{transform:fs},{transform:"scaleX(0)"}],o),s:sp.animate([{transform:tx},{transform:"translateX(0px)"}],o)};}
+function tFreeze(){if(!_tA||!G)return;const bar=$("tbar");tAnimStop($("tfill"),bar&&bar._sp);_tPrevKey="";paintTimer();}
+function paintTimer(tick){
   if(!G)return;
   const play=playing(),bar=$("tbar"),prog=play?Math.max(0,Math.min(1,tLeft/TURN_SEC)):0,pStr=prog.toFixed(4);
-  const fill=$("tfill"),fs=`scaleX(${pStr})`;if(fill.style.transform!==fs)fill.style.transform=fs;
+  const fill=$("tfill");
   /* gpu20: đốm lửa dây cháy đi bằng transform (không tính lại bố cục mỗi 0,1 giây) */
-  let sp=bar._sp;if(!sp||!sp.isConnected){sp=bar._sp=document.createElement("i");sp.id="tspark";sp.setAttribute("aria-hidden","true");sp.appendChild(document.createElement("b"));bar.appendChild(sp);_tBW=0;}
-  if(!_tBW)_tBW=bar.clientWidth;const tx=`translateX(${(prog*_tBW).toFixed(1)}px)`;if(sp.style.transform!==tx)sp.style.transform=tx;
+  let sp=bar._sp;if(!sp||!sp.isConnected){sp=bar._sp=document.createElement("i");sp.id="tspark";sp.setAttribute("aria-hidden","true");sp.appendChild(document.createElement("b"));bar.appendChild(sp);_tBW=0;if(_tA){try{_tA.s.cancel();}catch(e){}_tA.bw=-1;}}
+  if(!_tBW)_tBW=bar.clientWidth;
+  const live=play&&tArmed&&prog>0&&(tick===true||!!_tA)&&typeof fill.animate==="function";
+  if(live){if(!tAnimOk(prog))tAnimStart(fill,sp,prog);}
+  else{tAnimStop(fill,sp);const fs=`scaleX(${pStr})`;if(fill.style.transform!==fs)fill.style.transform=fs;const tx=`translateX(${(prog*_tBW).toFixed(1)}px)`;if(sp.style.transform!==tx)sp.style.transform=tx;}
   const sec=Math.max(0,Math.ceil(tLeft)),low=play&&tArmed&&sec<=15,idle=!play||!tArmed;
   const key=`${play?1:0}|${idle?1:0}|${low?1:0}|${G.turn}|${sec}`;
   if(key===_tPrevKey)return;
@@ -856,8 +874,8 @@ function paintTimer(){
   }
 }
 function tickTimer(){
-  if(G&&G.online&&OL.sub){tLast=0;if(!OL.locked)$("endSub").textContent="Chạm để hoàn tác";return;}
-  if(!G||!playing()||!tArmed||document.querySelector(".ov.on,#lobby.on")){tLast=0;return;}
+  if(G&&G.online&&OL.sub){tLast=0;tFreeze();if(!OL.locked)$("endSub").textContent="Chạm để hoàn tác";return;}
+  if(!G||!playing()||!tArmed||document.querySelector(".ov.on,#lobby.on")){tLast=0;tFreeze();return;}
   const now=performance.now();if(tLast)tLeft-=(now-tLast)/1000;tLast=now;
   if(tLeft<=0){
     G.cnt.missed=(G.cnt.missed||0)+1;SFX.play("timeout");
@@ -866,7 +884,7 @@ function tickTimer(){
     endTurnUI(true);return;
   }
   const sec=Math.ceil(tLeft);if(sec<=10&&sec!==tBeep){tBeep=sec;SFX.play("tick");}
-  paintTimer();
+  paintTimer(true);
 }
 setInterval(tickTimer,100);
 let pilesSide="p";
@@ -1012,7 +1030,9 @@ document.addEventListener("pointermove",ev=>{if(lpT&&(ev.clientX-lpX)**2+(ev.cli
 $("zoom").addEventListener("click",ev=>{const za=ev.target.closest("[data-zalt]");if(za&&look){ev.stopPropagation();look.alt=za.dataset.zalt||null;SFX.play("tap");render();return;}const zb=ev.target.closest("[data-zdo]");if(zb&&look){const u=look.uid;look=null;if(zb.dataset.zdo==="pick"){sel=u;SFX.play("pick");}else if(zb.dataset.zdo==="unplay"&&playing()){tryUnqueue(u,"play");}render();return;}const b=ev.target.closest("[data-do]");if(!b){if(ev.target.closest(".zt,.zname,.zmeta,.zhint,.znot,.zq"))return;look=null;render();return;}const t=$("infoAct").querySelector(`[data-do="${b.dataset.do}"]`);if(t)t.click();});
 document.querySelector(".who.foe").addEventListener("click",ev=>{ev.stopPropagation();foeInfo();});
 document.addEventListener("click",ev=>{const p=$("foeInfo");if(p&&p.classList.contains("on")&&!ev.target.closest("#foeInfo"))p.classList.remove("on");});
-$("hand").addEventListener("pointermove",ev=>{const hc=ev.target.closest(".hc.press");if(!hc)return;const r=hc.getBoundingClientRect(),x=(ev.clientX-r.left)/r.width-.5,y=(ev.clientY-r.top)/r.height-.5;hc.style.setProperty("--ry",(x*26).toFixed(1)+"deg");hc.style.setProperty("--rx",(-y*26).toFixed(1)+"deg");});
+/* gpu72: thẻ nguồn đang kéo (.dsrc: transform:none, tay bài đứng yên) -> khung không đổi suốt lúc kéo: đo MỘT lần rồi dùng lại (trước: mỗi lần
+   di ngón tay buộc tính lại bố cục cả trang ngay giữa sự kiện). Thẻ chỉ nhấn (chưa kéo) vẫn đo mỗi lần như cũ vì đang nhấc/xoay. */
+$("hand").addEventListener("pointermove",ev=>{const hc=ev.target.closest(".hc.press");if(!hc)return;const ds=hc.classList.contains("dsrc");if(!ds)hc._r72=null;const r=ds?(hc._r72||(hc._r72=hc.getBoundingClientRect())):hc.getBoundingClientRect(),x=(ev.clientX-r.left)/r.width-.5,y=(ev.clientY-r.top)/r.height-.5;hc.style.setProperty("--ry",(x*26).toFixed(1)+"deg");hc.style.setProperty("--rx",(-y*26).toFixed(1)+"deg");});
 addEventListener("deviceorientation",ev=>{if(reduced||store.gyro===false||ev.gamma==null)return;const h=$("hand");if(!h)return;h.style.setProperty("--gy",Math.max(-10,Math.min(10,ev.gamma*.35)).toFixed(1)+"deg");h.style.setProperty("--gx",Math.max(-8,Math.min(8,((ev.beta||45)-45)*-.25)).toFixed(1)+"deg");});
 document.addEventListener("pointerup",ev=>endDrag(ev,false));document.addEventListener("pointercancel",ev=>endDrag(ev,true));
 document.addEventListener("touchend",ev=>{if(drag&&drag.on&&ev.changedTouches&&ev.changedTouches[0])endDrag(ev.changedTouches[0],false);},{passive:true});

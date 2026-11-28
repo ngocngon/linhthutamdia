@@ -257,7 +257,9 @@
     const lobby = $id("lobby");
     if (lobby && lobby.classList.contains("on") && !(opts && opts.allowLobby)) return;
 
-    syncOppCourtMetrics();
+    /* gpu72: đo vị trí sân đối thủ ở rAF (trước bước vẽ của khung này) thay vì đo ngay giữa render() -> không buộc tính bố cục đồng bộ;
+       thông báo dùng biến CSS --opp-* nên khung đầu tiên nó hiện ra đã có số đo mới */
+    schedOppMetrics();
     const host = ensureOppHost();
     const cleanKey = String(text).replace(/<[^>]*>/g, "").trim();
     if (!cleanKey) return;
@@ -596,11 +598,27 @@
     }
 
     function ensureLoop() {
+      if (idleT) { clearTimeout(idleT); idleT = 0; }
       if (!rafId) {
         lastT = performance.now();
         rafId = requestAnimationFrame(frame);
       }
     }
+    /* gpu72 (mục g): khi lớp hạt GPU không còn hạt/rung, vòng rAF cũ vẫn chạy MỖI khung chỉ để thả hạt nền (#ambFx, 0,24 s một lần) ->
+       buộc trình duyệt dựng khung luồng chính liên tục (tính lại style mọi hoạt ảnh CSS đang chạy + commit) dù màn hình đứng yên;
+       máy 120 Hz là 120 lần/giây, nóng máy rồi tự hạ xung -> giật. Nay lúc rảnh chỉ thức ~12 lần/giây để thả hạt nền đúng nhịp cũ
+       (hạt nền là hoạt ảnh CSS, không cần rAF); có hạt/rung mới (emit/impulseShake -> ensureLoop) là quay lại rAF ngay. */
+    let idleT = 0, idleLast = 0;
+    function idleTick() {
+      idleT = 0;
+      if (rafId || document.hidden || reduced || store.gpu === false || !isBattleVisible()) return;
+      const now = performance.now(), dt = Math.min(0.5, Math.max(0, (now - idleLast) / 1000));
+      idleLast = now;
+      stepAmbient(dt);
+      if (particles.length > 0 || segments.length > 0 || cam.active) { ensureLoop(); return; }
+      idleT = setTimeout(idleTick, 80);
+    }
+    function idleWait() { if (!idleT && !rafId) { idleLast = performance.now(); idleT = setTimeout(idleTick, 80); } }
 
     function emit(opts) {
       if (reduced || store.gpu === false) return;
@@ -848,7 +866,7 @@
           canvasCleared = true;
           cv.style.visibility = "hidden";
         }
-        if (isBattleVisible()) rafId = requestAnimationFrame(frame);
+        if (isBattleVisible()) idleWait();
         return;
       }
 
@@ -2161,8 +2179,8 @@
       if (flyer.isConnected) flyer.remove();
       if (mc.isConnected) {
         mc.classList.remove("gpu-fly-wait");
-        mc.classList.remove("gpu-slam");
-        void mc.offsetWidth;
+        /* gpu72: chỉ ép tính bố cục (để chạy lại hoạt ảnh) khi lá ĐANG có gpu-slam; lá chưa có thì thêm lớp là hoạt ảnh tự chạy từ đầu */
+        if (mc.classList.contains("gpu-slam")) { mc.classList.remove("gpu-slam"); void mc.offsetWidth; }
         mc.classList.add("gpu-slam");
       }
       FX.wave(tx, ty, col || "#3fe0ff", 68);
@@ -2904,6 +2922,15 @@ ${g(36, 36, 0)}${g(164, 36, 90)}${g(164, 164, 180)}${g(36, 164, 270)}${g(84, 33,
   setTimeout(syncOppCourtMetrics, 60);
 })();
 
+/* gpu72 (mục g): khung hình/giây đo đầu trận = trung bình các khung SAU KHI bỏ 10% khung dài nhất. Trước: đếm khung / thời gian ->
+   chỉ một lần khựng ngắn (nạp ảnh, mở chiến địa lượt 1, giải mã tiếng) trong 2,5–3 s đo là máy mạnh bị hạ xuống "Vừa/Nhẹ" và khoá 30 khung
+   cả trận (vừa giảm hiệu ứng vừa giật hơn). Máy yếu thật thì đa số khung vẫn dài -> vẫn hạ mức như cũ. */
+function fpsOf72(ds) {
+  if (!ds || !ds.length) return 60;
+  const a = ds.slice().sort((x, y) => x - y), k = Math.max(1, Math.ceil(a.length * 0.9));
+  let s = 0; for (let i = 0; i < k; i++) s += a[i];
+  return 1000 / Math.max(1, s / k);
+}
 /* ==================== gpu20: TỰ CHỈNH MỨC HIỆU ỨNG THEO KHUNG HÌNH ĐO THẬT ====================
    Mỗi trận đo khoảng 3 giây đầu (sau khi chia bài). Dưới 40 khung/giây: bớt hạt nhỏ (FXLV=0).
    Từ 54 khung/giây trở lên: trở lại đầy đủ (FXLV=1). Hình thẻ, chữ, hoạt ảnh chiêu không đổi. */
@@ -2921,13 +2948,13 @@ ${g(36, 36, 0)}${g(164, 36, 90)}${g(164, 164, 180)}${g(36, 164, 270)}${g(84, 33,
   }
   function measure() {
     busy = true;
-    let n = 0, t0 = 0;
+    let t0 = 0, tl = 0; const ds = [];
     const f = (t) => {
       if (!inBattle()) { busy = false; return; }
-      if (!t0) t0 = t;
-      n++;
+      if (!t0) t0 = t; else ds.push(t - tl);
+      tl = t;
       if (t - t0 < 3000) { requestAnimationFrame(f); return; }
-      const fps = n * 1000 / (t - t0);
+      const fps = fpsOf72(ds);
       const lv = fps < 40 ? 0 : fps >= 54 ? 1 : window.FXLV;
       window.FXLV = lv;
       /* gpu60 (PA6): mức hiệu ứng chuỗi linh hồn khi chọn Tự động: Đầy đủ ≥ 50, Vừa ≥ 36, còn lại Nhẹ */
@@ -2989,14 +3016,14 @@ ${g(36, 36, 0)}${g(164, 36, 90)}${g(164, 164, 180)}${g(36, 164, 270)}${g(84, 33,
   }
   function measure() {
     measuring = true;
-    let n = 0, t0 = 0;
+    let t0 = 0, tl = 0; const ds = [];
     const f = (t) => {
       if (!inBattle()) { measuring = false; return; }
-      if (!t0) t0 = t;
-      n++;
+      if (!t0) t0 = t; else ds.push(t - tl);
+      tl = t;
       if (t - t0 < 2500) { raf0(f); return; }
       measuring = false;
-      const fps = n * 1000 / (t - t0);
+      const fps = fpsOf72(ds);
       autoCap = fps < 45 ? 30 : 0;
       window.FPS_MEASURED = Math.round(fps);
     };
