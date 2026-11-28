@@ -59,13 +59,14 @@ function scan(src, C) {
     [/\bhandAdd\(G,\s*/g, a => a[1], "tạo lên tay"],
     [/\bsummon\(G,\s*/g, a => a[1], "triệu hồi (summon)"],
     [/\btransform\(G,\s*/g, a => a[1], "biến thành (transform)"],
+    [/\britNext\(G,\s*/g, a => a[1], "nghi thức kế (ritNext)"],
   ];
   const rel = {}, helper = {}, calls = [], dyn = {};
   const add = (o, id, src) => { if (!o || !isCard(id)) return; if (o.card) { if (id === o.card) return; const r = rel[o.card] = rel[o.card] || {}; (r[id] = r[id] || new Set()).add(src); } else if (o.fn) { const h = helper[o.fn] = helper[o.fn] || {}; (h[id] = h[id] || new Set()).add(src); } };
   lines.forEach((L, n) => {
     if (/^\s*(\/\*|\/\/|\*)/.test(L) && !/\*\/.*\w+\(G/.test(L)) return;
     for (const [re, pickA, why] of SITE) for (const m of L.matchAll(re)) {
-      const o = ownerAt(n, m.index); if (o.skip) continue; if (o.fn && /^(mk|summon|transform|handAdd|toHand|deckAdd|clone1|addRand)$/.test(o.fn)) continue;
+      const o = ownerAt(n, m.index); if (o.skip) continue; if (o.fn && /^(mk|summon|transform|handAdd|toHand|deckAdd|clone1|addRand|ritNext)$/.test(o.fn)) continue;
       const A = pickA(callArgs(L, m.index + m[0].length, 3)); const r = resolve(A || "", n, m.index, o.card);
       if (r) for (const id of r.ids) add(o, id, why + (r.how.startsWith("pool") ? " · bể " + r.how.slice(5) : ""));
       else if (o.card) (dyn[o.card] = dyn[o.card] || []).push(A); /* tạo ngẫu nhiên / bản sao: không phải thẻ phụ cố định */
