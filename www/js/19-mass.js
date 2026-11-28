@@ -268,7 +268,18 @@
       if (lanes.size >= 2 || zs.has("loc")) { const p1 = K.lanePlate(1); if (p1) { cx = p1.x; cy = p1.y; } }
     } else if (zs.has("hand")) cy = Math.max(70, y0 - 70);
     else if (zs.has("deck")) { cy = clamp(y1 + 80, 80, innerHeight * 0.6); cx = clamp(cx, 110, innerWidth - 110); }
-    return { x0, y0, x1, y1, w: x1 - x0, h: y1 - y0, cx, cy, scope, lanes };
+    /* e72: mục tiêu trên bàn chỉ ở MỘT phía (vd. Ngư Tinh huỷ thẻ của mình) -> sóng va chạm / vòng sáng chỉ phủ phía đó (khung .side của làn), không phủ cả chiến địa */
+    const bsd = new Set(P.tg.filter((t) => t.z === "board").map((t) => t.sd));
+    let fx = null, sd1 = null;
+    if (bsd.size === 1 && !zs.has("loc")) {
+      sd1 = [...bsd][0];
+      for (const li of lanes) {
+        const q = rc(document.querySelector(`#board .lane[data-lane="${li}"] > .side.${sd1 === "p" ? "me" : "opp"}`)); if (!q) continue;
+        fx = fx ? { x0: Math.min(fx.x0, q.x - q.w / 2), x1: Math.max(fx.x1, q.x + q.w / 2), y0: Math.min(fx.y0, q.t), y1: Math.max(fx.y1, q.b) } : { x0: q.x - q.w / 2, x1: q.x + q.w / 2, y0: q.t, y1: q.b };
+      }
+      if (fx) fx = { x: (fx.x0 + fx.x1) / 2, y: (fx.y0 + fx.y1) / 2, w: fx.x1 - fx.x0, h: fx.y1 - fx.y0 };
+    }
+    return { x0, y0, x1, y1, w: x1 - x0, h: y1 - y0, cx, cy, scope, lanes, fx, sd1 };
   }
 
   /* ---------- nhãn loại ---------- */
@@ -288,7 +299,7 @@
       for (const t of P.tg) if (t.z === "board" && t.kind === "summon") { const el = mcOf(t.u); if (el && el.style.opacity === "0") el.style.opacity = ""; }
       tap("mass:end", { id: P.id, fast: !!fast });
     });
-    tap("mass", { id: P.id, uid: P.uid, n, tg: P.tg.map((t) => t.z + ":" + t.u + ":" + t.kind), scope: A.scope, total });
+    tap("mass", { id: P.id, uid: P.uid, n, tg: P.tg.map((t) => t.z + ":" + t.u + ":" + t.kind), scope: A.scope, total, sd1: A.sd1 || null, fx: !!A.fx });
     /* giữ số cũ trên tay / bộ bài tới nhịp điểm danh */
     for (const t of P.tg) if (t.z === "hand" && (t.kind === "buff" || t.kind === "debuff" || t.kind === "cost")) holdBadge(t);
     /* 1. SÂN KHẤU */
@@ -319,9 +330,10 @@
       glow(cx, cy, c1, ps * 1.5, 0.55, 0.65); ring(cx, cy, c1, ps * 1.3, 0.55, 0.9); ring(cx, cy, "#ffffff", ps * 0.9, 0.45, 0.7, 1, 0.08);
       if (!lt) { converge(cx, cy, [c1, P.c2 || "#fff", "#ffffff"], 22, ps * 0.9, 0.3, 1); streaks(cx, cy, [c1, "#ffffff"], 16, 320, 0, 6.283, 0.5, 5); }
       const e = P6.cols(P.id).e;
-      if (e && P6.hasHx(e)) { try { playV16("hx_" + e, cx, cy, Math.min(innerWidth * 0.9, Math.max(aw, ah) * 0.9), 620, 0, 0, true); } catch (x) {} }
-      /* làn bị tác động: vòng sáng trên ô chiến địa */
-      for (const li of A.lanes) { const p = K.lanePlate(li); if (p) ring(p.x, p.y, c1, p.w * 1.05, 0.5, 0.8, 0.55); }
+      if (e && P6.hasHx(e)) { try { if (A.fx) playV16("hx_" + e, A.fx.x, A.fx.y, Math.min(innerWidth * 0.9, Math.max(A.fx.w, A.fx.h) * 0.9), 620, 0, 0, true); else playV16("hx_" + e, cx, cy, Math.min(innerWidth * 0.9, Math.max(aw, ah) * 0.9), 620, 0, 0, true); } catch (x) {} }
+      /* làn bị tác động: vòng sáng trên ô chiến địa (e72: chỉ một phía bị tác động -> vòng sáng trên phía đó) */
+      if (A.fx) ring(A.fx.x, A.fx.y, c1, Math.min(A.fx.w, A.fx.h * 1.6) * 0.9, 0.5, 0.8, 0.55);
+      else for (const li of A.lanes) { const p = K.lanePlate(li); if (p) ring(p.x, p.y, c1, p.w * 1.05, 0.5, 0.8, 0.55); }
       sfx("whoosh");
       try { SFX.play("boom"); } catch (x) {}
     });

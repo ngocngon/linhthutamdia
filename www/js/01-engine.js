@@ -1109,13 +1109,13 @@ function destroy(G, inst, li) {
   if (ix < 0 || !inst.rev) return false;
   if (noDestroy(G, inst, li)) { log(G, C[inst.id].n + " không thể bị tiêu huỷ"); ev(G, "blocked", { uid: inst.uid, w: "d" }); return false; }
   G.cnt.destPow += power(G, inst, li);
-  arr.splice(ix, 1); G.cnt.dest++; G.cnt.destOwn[inst.own]++; ev(G, "destroy", { uid: inst.uid, id: inst.id, side: inst.side, li, ix, src: G.srcU || 0 });
+  arr.splice(ix, 1); G.cnt.dest++; G.cnt.destOwn[inst.own]++; const dE = { uid: inst.uid, id: inst.id, side: inst.side, li, ix, src: G.srcU || 0 }; ev(G, "destroy", dE);
   const d = C[inst.id];
   if (!d.tok) G.dead[inst.own].push(inst);
   log(G, d.n + " bị tiêu huỷ");
   const L = G.locs[li];
   if (lon(G, L) && L.id === "graveyard") draw(G, inst.own);
-  if (!inst.sil && G.depth < 20) { const fn = DESTROYED[ab(inst)]; if (fn) { G.depth++; rxRun(G, inst, "d", () => { const sv = G.srcU; setSrc(G, inst.uid); try { fn(G, inst, li, ix); } finally { setSrc(G, sv); } }); } }
+  if (!inst.sil && G.depth < 20) { const fn = DESTROYED[ab(inst)]; if (fn) { G.depth++; const nE = G.evs ? G.evs.length : 0; rxRun(G, inst, "d", () => { const sv = G.srcU; setSrc(G, inst.uid); try { fn(G, inst, li, ix); } finally { setSrc(G, sv); } }); retHand(G, inst, dE, nE, "board"); } }
   inst.dt = G.turn; G.destLoc[inst.own][li] = 1;
   if (G.mods && MD(G, inst.own).mogo && !(G.mg && G.mg[inst.own] === G.turn)) { G.mg = G.mg || {}; G.mg[inst.own] = G.turn; draw(G, inst.own); log(G, "Mõ Gỗ: rút 1 thẻ"); }
   if (inst.ug_de && !inst.sil) { const ks = boardCards(G, inst.side).map(e => e[0]).filter(k => k !== inst); if (ks.length) { const k = pick(G, ks); k.bonus += 2; log(G, d.n + " (nâng cấp): +2 sức mạnh cho " + C[k.id].n); } }
@@ -1142,11 +1142,19 @@ function destroy(G, inst, li) {
   }
   return true;
 }
+/* e72 (mục 4): thẻ bị tiêu huỷ / vứt bỏ mà kỹ năng của chính nó đưa NGAY về tay -> sự kiện destroy/discard mang ret: "hand", skipMo: 1
+   (không bay vào Mộ / đống vứt bỏ, không đi qua nhân vật), sự kiện "tohand" tương ứng mang direct: 1, from: "board" | "hand" (+ li/ix khi từ bàn)
+   để giao diện cho lá bay THẲNG từ ô cũ về tay. */
+function retHand(G, inst, e0, n0, from) {
+  if (!G.evs || !e0 || !G.hand[inst.own].includes(inst)) return;
+  e0.ret = "hand"; e0.skipMo = 1;
+  for (let k = n0; k < G.evs.length; k++) { const e = G.evs[k]; if (e.k === "tohand" && e.uid === inst.uid) { e.direct = 1; e.from = from; if (from === "board") { e.li = e0.li; e.ix = e0.ix; } } }
+}
 function discard(G, side, inst) {
   if (!inst) return false;
   const h = G.hand[side], ix = h.indexOf(inst);
   if (ix < 0) return false;
-  h.splice(ix, 1); G.cnt.disc[side]++; if (G.cnt.discLast[side] !== G.turn) { G.cnt.discLast[side] = G.turn; G.cnt.discTurns[side]++; } ev(G, "discard", { side, uid: inst.uid, id: inst.id, src: G.srcU || 0 });
+  h.splice(ix, 1); G.cnt.disc[side]++; if (G.cnt.discLast[side] !== G.turn) { G.cnt.discLast[side] = G.turn; G.cnt.discTurns[side]++; } const xE = { side, uid: inst.uid, id: inst.id, src: G.srcU || 0 }; ev(G, "discard", xE);
   const d = C[inst.id];
   if (!d.tok) G.disc[side].push(inst);
   log(G, (side === "p" ? "Bạn" : "Máy") + " vứt bỏ " + d.n);
@@ -1155,7 +1163,7 @@ function discard(G, side, inst) {
     if (is(G, k, "trungchien")) { via(G, k, () => { k.bonus += 1; }); k.free = G.turn + 1; }
     else if (is(G, k, "hackysi") && !k.used) { k.used = true; const sv = G.srcU; setSrc(G, k.uid); const b = mk(G, "hackiem", side); b.bp = pw0(inst); ev(G, "skill", { uid: k.uid, t: "react" }); toHand(G, side, b, true); setSrc(G, sv); }
   }
-  if (!inst.sil && G.depth < 20) { const fn = DISCARDED[ab(inst)]; if (fn) { G.depth++; rxRun(G, inst, "x", () => { const sv = G.srcU; setSrc(G, inst.uid); try { fn(G, inst, side); } finally { setSrc(G, sv); } }, { z: "disc" }); } }
+  if (!inst.sil && G.depth < 20) { const fn = DISCARDED[ab(inst)]; if (fn) { G.depth++; const nE = G.evs ? G.evs.length : 0; rxRun(G, inst, "x", () => { const sv = G.srcU; setSrc(G, inst.uid); try { fn(G, inst, side); } finally { setSrc(G, sv); } }, { z: "disc" }); retHand(G, inst, xE, nE, "hand"); } }
   return true;
 }
 /* thẻ được thêm vào chiến địa KHÔNG qua lượt đặt thường (triệu hồi, kéo/đặt từ tay-bộ bài, hồi sinh, bản sao):
@@ -1284,7 +1292,7 @@ function lowHigh(G, arr, sign) { // lá có năng lượng hiện tại thấp/c
 /* ---------- kỹ năng Lật ---------- */
 function toHand(G, s, c, created) {
   if (G.hand[s].length >= HAND_MAX) return false;
-  c.side = s; if (created) { c.cr = true; if (!c.by && G.evs) { const S = curSrc(G); c.by = S.by; c.bu = S.u; } } G.hand[s].push(c); ev(G, "tohand", { side: s, uid: c.uid, src: G.srcU || 0 });
+  c.side = s; c.rev = false; if (created) { c.cr = true; if (!c.by && G.evs) { const S = curSrc(G); c.by = S.by; c.bu = S.u; } } G.hand[s].push(c); ev(G, "tohand", { side: s, uid: c.uid, src: G.srcU || 0 });
   for (const [k] of boardCards(G, s)) if (!k.sil && is(G, k, "nhasuutam")) via(G, k, () => { k.bonus += 1; });
   return true;
 }
@@ -1292,13 +1300,14 @@ function toHand(G, s, c, created) {
 const isChar = id => !SKILLS.includes(id);
 /* b44 (mục 3): xáo 1 lá vào bộ bài (vị trí ngẫu nhiên). Sự kiện "deckadd" { side, uid, id, src, priv: side } — CHỈ phe priv được thấy danh tính lá;
    phe kia chỉ được diễn mặt lưng bộ bài (giao diện: if (e.priv !== "p") không hiện mặt lá). */
-function deckAdd(G, s, c) { const d = G.deck[s]; c.side = s; d.splice(Math.floor(rnd(G) * (d.length + 1)), 0, c); ev(G, "deckadd", { side: s, uid: c.uid, id: c.id, src: G.srcU || 0, priv: s }); return c; }
+function deckAdd(G, s, c) { const d = G.deck[s]; c.side = s; c.rev = false; d.splice(Math.floor(rnd(G) * (d.length + 1)), 0, c); ev(G, "deckadd", { side: s, uid: c.uid, id: c.id, src: G.srcU || 0, priv: s }); return c; }
 function addRand(G, s, pred) { const pool = COLLECT.filter(pred); if (pool.length) toHand(G, s, mk(G, pick(G, pool), s), true); }
 function bounce(G, c, li) {
   const s = c.side; if (G.hand[s].length >= HAND_MAX) return false;
   const a = G.locs[li].cards[s], ix = a.indexOf(c); if (ix < 0) return false;
   a.splice(ix, 1); c.rev = false; c.played = false; c.sum = false; c.turn = 0; c.act = false; c.mv = false; c.wait = 0;
   log(G, C[c.id].n + " trở về tay"); const okh = toHand(G, s, c);
+  if (okh && G.evs) { const e = G.evs[G.evs.length - 1]; if (e && e.k === "tohand" && e.uid === c.uid) { e.direct = 1; e.from = "board"; e.li = li; e.ix = ix; } } /* e72: về tay thẳng từ ô trên bàn */
   if (okh && !c.sil && is(G, c, "phitieuhoi")) for (let k = 0; k < 4; k++) { const t = pick(G, chars(G.hand[other(s)])); if (t) { t.bonus -= 1; c.bonus += 1; } }
   return okh;
 }
@@ -1396,24 +1405,25 @@ const REV = {
   nghithuctrieuhoii(G, i) {
     const s = i.side, dd = G.dead[s], dm = dorm(G, s); let t = null;
     for (const c of dd) if (!SKILLS.includes(c.id) && (!t || pw0(c) > pw0(t))) t = c;
-    if (!t || !dm) { const why = !dm ? "không còn Hắc Diệm Đế trong tay/bộ bài" : "chưa có thẻ nào của bạn bị tiêu huỷ"; rvNote(G, i, why); ritEv(G, i, 1, false, dm, 0, [], why); toHand(G, s, mk(G, "nghithuctrieuhoii", s), true); return; }
+    if (!t || !dm) { const why = !dm ? "không còn Hắc Diệm Đế trong tay/bộ bài" : "chưa có thẻ nào của bạn bị tiêu huỷ"; rvNote(G, i, why); ritEv(G, i, 1, false, dm, 0, [], why); ritNext(G, i, "nghithuctrieuhoii"); return; }
     dd.splice(dd.indexOf(t), 1); const v = Math.max(0, pw0(t)); dm.bonus += v; nb(G, dm, v, t, "nuot");
     ev(G, "absorb", { uid: dm.uid, from: t.uid, fid: t.id, v, side: s, z: dmZone(G, dm), pile: "dead" });
-    ritEv(G, i, 1, true, dm, v, [t.uid]); toHand(G, s, mk(G, "nghithuctrieuhoiii", s), true);
+    ritEv(G, i, 1, true, dm, v, [t.uid]); ritNext(G, i, "nghithuctrieuhoiii");
   },
   nghithuctrieuhoiii(G, i, li) {
     const s = i.side, dm = dorm(G, s); let n = 0; const fr = [];
     for (const sd of SIDES) for (const c of shown(G, li, sd)) if (c !== i && !SKILLS.includes(c.id)) { if (hurt(G, c, li, 1)) { n++; fr.push(c.uid); } }
     if (dm) { dm.bonus += n; if (n) nb(G, dm, n, i, "lay"); }
-    ritEv(G, i, 2, true, dm, dm ? n : 0, fr); toHand(G, s, mk(G, "nghithuctrieuhoiiii", s), true);
+    ritEv(G, i, 2, true, dm, dm ? n : 0, fr); ritNext(G, i, "nghithuctrieuhoiiii");
   },
   nghithuctrieuhoiiii(G, i, li) {
+    if (i.rnx === G.turn) return; /* e72: lần lặp (Thủ Thư/Hoàng Luân…) sau khi bước 3 đã xong/đã trả lại -> không tiêu huỷ thêm */
     const s = i.side, cs = shown(G, li, s).filter(c => c !== i && !SKILLS.includes(c.id) && !noDestroy(G, c, li));
     const dm0 = dorm(G, s);
-    if (cs.length < 2) { const why = "cần 2 nhân vật của bạn tại đây có thể bị tiêu huỷ"; rvNote(G, i, why); ritEv(G, i, 3, false, dm0, 0, [], why); toHand(G, s, mk(G, "nghithuctrieuhoiiii", s), true); return; }
+    if (cs.length < 2) { const why = "cần 2 nhân vật của bạn tại đây có thể bị tiêu huỷ"; rvNote(G, i, why); ritEv(G, i, 3, false, dm0, 0, [], why); ritNext(G, i, "nghithuctrieuhoiiii"); return; }
     const fr = []; for (const c of shuffle(G, cs).slice(0, 2)) if (destroy(G, c, li)) fr.push(c.uid);
     const dm = fromHandDeck(G, s, c => c.id === "hacdiemchua"), dz = dm ? (dm0 && G.hand[s].includes(dm0) ? "hand" : "deck") : null;
-    if (dm) { const cur = locOf(G, i) >= 0 ? locOf(G, i) : li; if (space(G, cur, s) && !profX(G, cur) && !stardust(G)) { ritEv(G, i, 3, true, dm, 0, fr, null, dz); place(G, dm, cur, s); return; } if (!toHand(G, s, dm)) G.deck[s].push(dm); ritEv(G, i, 3, false, dm, 0, fr, "không còn chỗ / bị cấm thêm thẻ", dz); return; }
+    if (dm) { const cur = locOf(G, i) >= 0 ? locOf(G, i) : li; if (space(G, cur, s) && !profX(G, cur) && !stardust(G)) { i.rnx = G.turn; ritEv(G, i, 3, true, dm, 0, fr, null, dz); { const ra = G.locs[cur].cards[s], rx = ra.indexOf(i); if (rx >= 0) ra.splice(rx, 1); } /* e72: lá phép rời sân TRƯỚC khi Hắc Diệm Đế xuống -> ix của sự kiện summon đúng ô */ place(G, dm, cur, s); return; } i.rnx = G.turn; if (!toHand(G, s, dm)) G.deck[s].push(dm); ritEv(G, i, 3, false, dm, 0, fr, "không còn chỗ / bị cấm thêm thẻ", dz); return; }
     ritEv(G, i, 3, false, null, 0, fr, "không còn Hắc Diệm Đế trong tay/bộ bài");
   },
   matthethientuyen(G, i) { const s = i.side, e = boardCards(G, s).filter(([c]) => c !== i), dk = G.deck[s]; if (!e.length || !dk.length) return; let lo = e[0]; for (const x of e) if (power(G, x[0], x[1]) < power(G, lo[0], lo[1])) lo = x; const kx = Math.floor(rnd(G) * dk.length), nw = dk[kx], a = G.locs[lo[1]].cards[s]; dk[kx] = lo[0]; lo[0].rev = false; lo[0].played = false; lo[0].turn = 0; a[a.indexOf(lo[0])] = nw; nw.side = s; nw.rev = true; nw.sum = true; nw.turn = G.turn; sumEv(G, nw, "summon", { from: "deck", swap: lo[0].uid }); effReveal(G, nw); },
@@ -1761,7 +1771,22 @@ const REV = {
   tasu(G, i, li) { summon(G, i.side, "bansaota", li, power(G, i, li)); },
   nguyetdong(G, i) { const h = G.hand[i.side]; for (const c of h.slice()) if (h.length < HAND_MAX) toHand(G, i.side, clone1(G, c, i.side), true); },
   bienhinh(G, i) { const t = pick(G, G.hand[other(i.side)]); if (t) copyInto(G, i, t); },
-  phuthan(G, i, li) { for (const c of shown(G, li, i.side)) if (c !== i && !c.sil && (C[ab(c)].t === "rev" || !!REV[ab(c)]) && !is(G, c, "phuthan")) { const fn = REV[ab(c)]; const cur = locOf(G, c); if (fn && cur >= 0) fn(G, c, cur); } },
+  /* e72 (Ngọc Hoàng = Odin): kích lại kỹ năng Lật của MỌI thẻ khác của bạn tại đây (theo thứ tự đặt), mỗi thẻ 1 sự kiện "skill" { uid: thẻ đó, t: "rev", by: Ngọc Hoàng, rep: 1, n }
+     và nguồn (setSrc) = thẻ đó -> giao diện diễn từng thẻ. Mỗi lần kích lại vẫn nhân theo Thủ Thư / Hoàng Luân / Phi Ưng Trẻ (revMult). Không kích Ngọc Hoàng khác;
+     chặn lồng nhau (G.phD) để tránh vòng lặp (vd. Sầu Lão/ Hồn Xuất Khiếu chép Ngọc Hoàng). */
+  phuthan(G, i, li) {
+    if ((G.phD || 0) >= 2) return; G.phD = (G.phD || 0) + 1;
+    try {
+      for (const c of shown(G, li, i.side)) {
+        if (c === i || c.sil || !REV[ab(c)] || is(G, c, "phuthan") || SKILLS.includes(c.id)) continue;
+        const cur = locOf(G, c); if (cur !== li) continue;
+        const fn = REV[ab(c)], n = revMult(G, c, cur), d0 = G.depth;
+        ev(G, "skill", { uid: c.uid, t: "rev", by: i.uid, rep: 1, n });
+        const sv = G.srcU; setSrc(G, c.uid);
+        try { for (let k = 0; k < n; k++) { const cl = locOf(G, c); if (cl < 0) break; G.depth = d0; fn(G, c, cl); } } finally { setSrc(G, sv); }
+      }
+    } finally { G.phD--; }
+  },
   hongphuthuy(G, i, li) { const L = G.locs[li], used = G.locs.map(x => x.id), id = pick(G, Object.keys(LOC).filter(k => !used.includes(k))); if (!id) return; const o = L.rvl ? L.id : "?"; L.id = id; locChanged(G, L); log(G, "Chiến địa đổi thành " + LOC[id].n); revealLoc(G, li, o); },
   linhgacmay(G, i) { toHand(G, i.side, mk(G, "linhgacmay", i.side), true); },
   quangpho(G, i) { for (const [c] of boardCards(G, i.side)) if (c !== i && C[ab(c)].t === "on") c.bonus += 2; },
@@ -2245,7 +2270,7 @@ function hideNext(G, inst, li, s) {
   const L = G.locs[li], o = other(s), sp = SKILLS.includes(inst.id);
   if (G.ldd && G.ldd[s] && !sp) { const q = G.ldd[s]; G.ldd[s] = null; const lc = anyInst(G, q.u); if (lc) via(G, lc, () => { inst.bp = q.v; inst.bonus = 0; }); else { inst.bp = q.v; inst.bonus = 0; } log(G, C.linhdondoc.n + ": thẻ úp có sức mạnh " + q.v); }
   if (L.bless[s]) { inst.bonus += L.bless[s]; L.bless[s] = 0; }
-  if (G.lockjaw[s] && inst.played && G.deck[s].length) {
+  if (G.lockjaw[s] && inst.played && !sp && G.deck[s].length) { /* e72: "nhân vật tiếp theo" — thẻ phép không bị đổi */
     const ljBy = G.lockjaw[s]; G.lockjaw[s] = false; const dk = G.deck[s], kx = Math.floor(rnd(G) * dk.length), nw = dk[kx], arr = L.cards[s];
     dk[kx] = inst; inst.played = false; inst.turn = 0; inst.hid = false; inst.nxd = false; arr[arr.indexOf(inst)] = nw; nw.side = s; nw.turn = G.turn; nw.played = true; nw.hid = true; nw.ps = inst.ps;
     log(G, "Thẻ úp đổi chỗ với một thẻ từ bộ bài"); ev(G, "morph", { uid: nw.uid });
@@ -2269,6 +2294,15 @@ function hideNext(G, inst, li, s) {
   if (fi) { const cur = locOf(G, inst); if (cur > 0) moveCard(G, inst, cur, cur - 1); }
   if (inst.played && G.nico[s] && G.nico[s] !== inst.uid && locOf(G, inst) >= 0) { const nu = G.nico[s]; G.nico[s] = 0; const k = G.turn % 7; if (k === 1) { const cur = locOf(G, inst), f = find(G, nu); if (f) ev(G, "skill", { uid: nu, t: "react" }); if (hidKill(G, inst, cur)) { draw(G, s); draw(G, s); } } else nicoCast(G, nu, inst, s); }
 }
+/* e72: số lần chạy 1 kỹ năng Lật của thẻ inst tại li (đấu trường x2, nâng cấp ug_rr +1, Thủ Thư / Hoàng Luân (Đá Tâm Trí) / Phi Ưng Trẻ (thẻ 1 năng lượng) x2), tối đa 4.
+   Dùng chung cho lần lật thật và cho lần Ngọc Hoàng (phuthan) kích lại -> Ngọc Hoàng + Thủ Thư = mỗi kỹ năng chạy 2x2 (kiểu Odin + Wong). */
+function revMult(G, inst, li) {
+  const L = G.locs[li], s = inst.side; let n = lon(G, L) && L.id === "arena" ? 2 : 1;
+  if (inst.ug_rr) n = Math.min(4, n + 1);
+  for (const k of shown(G, li, s)) if (k !== inst && !k.sil && is(G, k, "thuthu")) n = Math.min(4, n * 2);
+  for (const k of shown(G, li, s)) if (k !== inst && !k.sil && (is(G, k, "datamtri") || (is(G, k, "phiungtre") && C[inst.id].c === 1))) n = Math.min(4, n * 2);
+  return n;
+}
 function revealCard(G, inst, li, by, ef) {
   const L = G.locs[li], d = C[inst.id], s = inst.side, o = other(s), pl = !ef, pn = pl && !inst.nxd; /* gpu70: pn = còn nhận hiệu ứng "thẻ tiếp theo" (thẻ úp đã nhận lúc đặt -> nxd) */
   inst.rev = true;
@@ -2284,9 +2318,9 @@ function revealCard(G, inst, li, by, ef) {
     if (inst.ug_dr) { draw(G, s); log(G, d.n + " (nâng cấp): rút 1 thẻ"); }
     if (inst.ug_en) { G.nextBonus[s] += 1; log(G, d.n + " (nâng cấp): lượt sau +1 năng lượng"); }
   }
-  if (G.lockjaw[s] && inst.played && !inst.nxd && G.deck[s].length) {
+  if (G.lockjaw[s] && inst.played && !inst.nxd && !SKILLS.includes(inst.id) && G.deck[s].length) { /* e72: chỉ đổi NHÂN VẬT (thẻ phép không bị xáo vào bộ bài) */
     const ljBy = G.lockjaw[s]; G.lockjaw[s] = false; const dk = G.deck[s], kx = Math.floor(rnd(G) * dk.length), nw = dk[kx], arr = L.cards[s];
-    dk[kx] = inst; inst.played = false; inst.turn = 0; arr[arr.indexOf(inst)] = nw; nw.side = s; nw.turn = G.turn; nw.played = true;
+    dk[kx] = inst; inst.played = false; inst.turn = 0; inst.rev = false; arr[arr.indexOf(inst)] = nw; /* e72: lá về bộ bài phải úp lại (không thì lần đặt sau bị bỏ qua lật) */ nw.side = s; nw.turn = G.turn; nw.played = true;
     log(G, d.n + " đổi chỗ với " + C[nw.id].n + " từ bộ bài"); ev(G, "morph", { uid: nw.uid });
     ev(G, "lockswap", { uid: nw.uid, old: inst.uid, oid: inst.id, li, side: s, by: typeof ljBy === "number" ? ljBy : 0 }); /* gpu68-audit2: giao diện diễn lá cũ về bộ bài, lá mới ra */
     return revealCard(G, nw, li, by);
@@ -2308,10 +2342,7 @@ function revealCard(G, inst, li, by, ef) {
     if (revBlocked(G, li, s)) { log(G, "Kỹ năng Lật bị chặn"); ev(G, "blocked", { uid: inst.uid }); }
     else if (ef === 2) log(G, "Chuỗi kéo thẻ quá dài: Lật của " + d.n + " không chạy");
     else {
-      const fn = REV[ab(inst)]; let n = lon(G, L) && L.id === "arena" ? 2 : 1;
-      if (inst.ug_rr) n = Math.min(4, n + 1);
-      for (const k of shown(G, li, s)) if (k !== inst && !k.sil && is(G, k, "thuthu")) n = Math.min(4, n * 2);
-      for (const k of shown(G, li, s)) if (k !== inst && !k.sil && (is(G, k, "datamtri") || (is(G, k, "phiungtre") && C[inst.id].c === 1))) n = Math.min(4, n * 2);
+      const fn = REV[ab(inst)]; const n = revMult(G, inst, li);
       if (fn) ev(G, "skill", { uid: inst.uid, t: "rev" });
       const sv = G.srcU; setSrc(G, inst.uid);
       for (let k = 0; k < n && fn; k++) { const cur = locOf(G, inst); if (cur < 0) break; G.depth = 0; fn(G, inst, cur); }
@@ -2391,6 +2422,9 @@ function nicoCast(G, nu, inst, s) {
   else if (f) f.inst.bonus += Math.max(0, pw0(f.inst));
 }
 function dmZone(G, c) { for (const s of SIDES) { if (G.hand[s].includes(c)) return "hand"; if (G.deck[s].includes(c)) return "deck"; } return locOf(G, c) >= 0 ? "board" : null; }
+/* e72: thẻ bước tiếp theo (hoặc trả lại chính bước khi thất bại) chỉ vào tay 1 LẦN cho mỗi lá nghi thức mỗi lượt — kỹ năng bị lặp (Thủ Thư, Hoàng Luân…)
+   vẫn chạy phần hiệu ứng nhưng không sinh thêm lá bước. */
+function ritNext(G, i, id) { if (i.rnx === G.turn) return null; i.rnx = G.turn; const c = mk(G, id, i.side); return toHand(G, i.side, c, true) ? c : null; }
 function ritEv(G, i, step, ok, dm, v, from, why, dz) { ev(G, "ritual", { uid: i.uid, side: i.side, step, ok: !!ok, dm: dm ? dm.uid : 0, dz: dz || (dm ? dmZone(G, dm) : null), v: v || 0, from: from || [], why: why || null }); }
 function dorm(G, s) { return G.hand[s].find(c => c.id === "hacdiemchua") || G.deck[s].find(c => c.id === "hacdiemchua"); }
 function s6Check(G) {
@@ -2911,6 +2945,39 @@ function duDoanKichHoat(G, side, uid, li) {
     if (G.evs && i.ab === a0 && i.abBy === b0) pvNote(G, i, g ? { k: "ab", w: "none", f: g.id || null, fu: g.f || 0, why: g.why || "none" } : { k: "ab", w: "none", f: f ? f.id : null, fu: f ? f.uid : 0, why: ix < 2 ? "front" : !f ? "empty" : f.sil ? "sil" : !f.rev ? "hidden" : "none" });
     return r; }; }
 for (const id of Object.keys(REV)) { const f0 = REV[id]; REV[id] = function (G, i) { if (G && G.evs && i && i.uid && C[i.id] && ab(i) !== id && !(i.xab && i.xab.includes(id))) pvNote(G, i, { k: "use", a: id }); return f0.apply(this, arguments); }; }
+/* ===== e72: PHẠM VI HIỆU ỨNG DIỆN RỘNG (đúng chữ thẻ) — own: chỉ thẻ của chủ thẻ · foe: chỉ thẻ đối thủ · both: cả hai phía · self: chỉ tự tính/tự cộng
+   (đếm thẻ nhưng không tác động thẻ khác). Danh sách rà soát: /home/claude/b44/scope72.csv. Giao diện (13-fxr sóng phủ, 19-mass sân khấu, viền Duy Trì)
+   đọc LT.AREA + sự kiện "area" để CHỈ phủ đúng phía bị tác động.
+   Sự kiện "area" { uid, id (kỹ năng), side, li, sc, us: [uid thẻ THẬT SỰ bị tác động trên bàn: đổi sức mạnh / rời bàn / dời / mất kỹ năng / biến hình],
+   ps: ["p"|"a" phía có thẻ bị tác động], ls: [chiến địa có thẻ bị tác động] } — phát TRƯỚC hiệu ứng (đối tượng được điền us/ps/ls khi kỹ năng chạy xong). */
+const AREA = {
+  lamkynhan: "own", thuantuong: "own", huyetdich: "own", xacmay: "own", thukieu: "own", thietgiap: "own", thiettam: "own", chuarung: "own", lamthu: "own", maydotam: "own",
+  giaphuydiet: "own", dathep: "own", aiquoc: "own", dichnu: "own", hacdich: "own", ongvang: "own", thuytoquyen: "own", giacquannhen: "own", thachlucnu: "own",
+  nuthuantuong: "own", daitaxacsong: "own", huyetdichhangxom: "own", cosi: "own", phonglinhnu: "own", thukydungcam: "own", kysiho: "own", sautham: "own", thuyhau: "own",
+  hoavatnu: "own", virutcosinh: "own", docdich: "own", xactinhquang: "own", thanhkiem: "own", daidoan: "own", nguyetthach: "own", nghithuctrieuhoiiii: "own",
+  thaphoankhaimo: "own", kynu: "own", toaansong: "own", annu: "own", nganluot: "own", anhcothuat: "own", biamo: "own", ungsao: "own",
+  nhennu: "foe", sodo: "foe", matocvutru: "foe", kimcuongxa: "foe", thachquaitienhoa: "foe", bocapngaymoi: "foe", mintuxa: "foe", nuhongtam: "foe", huyetmenu: "foe", tuvuong: "foe",
+  giaphon: "both", khuyenduhanh: "both", mehoacnu: "both", bongma: "both", mieunuot: "both", docxanu: "both", satvuong: "both", tutraonu: "both", vuabong: "both",
+  nuthanchienma: "both", cunemthantoc: "both", nguumamienvien: "both", bangvuong: "both", damquai: "both", daonghich: "both", nuloimienvien: "both", dacvuquocgia: "both",
+  nghithuctrieuhoiii: "both",
+  trinu: "self", hacthan: "self", longdo: "self", dothan: "self", cunhan: "self", kevocam: "self", phankysi: "self", ketrungphat: "self", thanlannhan: "self",
+  ungtoi: "self", phanquanbua: "self", sieudihinh: "self"
+};
+function areaSnap(G) { const m = new Map(); for (let l = 0; l < 3; l++) for (const s of SIDES) for (const c of G.locs[l].cards[s]) m.set(c.uid, [l, s, c.rev ? power(G, c, l) : null, !!c.sil, c.id, ab(c)]); return m; }
+for (const [tb, tk] of [[REV, "rev"], [END, "end"], [ACT, "act"]]) for (const id of Object.keys(tb)) if (AREA[id] && AREA[id] !== "self") {
+  const f0 = tb[id];
+  tb[id] = function (G, i, li) {
+    if (!G || !G.evs || !i) return f0.apply(this, arguments);
+    const o = { uid: i.uid, id, side: i.side, li: li != null ? li : locOf(G, i), sc: AREA[id], t: tk, us: [], ps: [], ls: [] }; ev(G, "area", o);
+    const b0 = areaSnap(G);
+    try { return f0.apply(this, arguments); }
+    finally {
+      const b1 = areaSnap(G), ps = new Set(), ls = new Set();
+      for (const [u, a] of b0) { if (u === i.uid) continue; const b = b1.get(u); if (!b || b[0] !== a[0] || b[2] !== a[2] || b[3] !== a[3] || b[4] !== a[4] || b[5] !== a[5]) { o.us.push(u); ps.add(a[1]); ls.add(a[0]); if (b) ls.add(b[0]); } }
+      o.ps = [...ps]; o.ls = [...ls].sort();
+    }
+  };
+}
 /* bảng nguồn gốc chuẩn hoá cho 1 thẻ: [{k, d?, v?, src:{u,id,loc,side}, t, ...}] — k: cr | copy | p | bp | c | ab | tf | use */
 function prov(G, c) {
   const out = [], src = (u, id, s) => { const o = { u: u || 0, id: null, loc: null, side: s || null }; if (id && String(id).slice(0, 2) === "L:") o.loc = String(id).slice(2); else o.id = id || null; return o; };
@@ -2950,7 +3017,7 @@ for (const id of Object.keys(REV)) {
     try { return f0.apply(this, arguments); } finally { G.asId = sv; o.chg = bnDiff(G, m0); }
   };
 }
-const API = { counter, twoTurns, kissScan, spellFix, SKILLS, duDoanKichHoat, abs, modPow, anyInst, ongMult, hiddenOrder, revealHidden, HE, DANG, C, COLLECT, LOC, TURNS, HAND_MAX, SIDES, other, rnd, pick, mk, basePow, shown, boardCards, locOf, find, cap, space, power, locPower, lead, hurt, draw, destroy, discard, summon, revive, moveCard, transform, cost, canPlay, queuePlay, queueAct, queueMove, unqueue, canUnqueue, lastQueued, undoLast, queued, canActivate, moveRight, newGame, startTurn, beginReveal, doStep, beginEndTurn, stepEndTurn, finishEndTurn, endTurn, runTurn, outcome, finish, priority, clone, sideStats, evaluate, aiPlan, aiWantsSnap, aiWantsRetreat, themedDeck, randomDeck, REV, ACT, END, DESTROYED, DISCARDED, MOVED, PARTNER, ab, is, turns, endGame, toHand, questScan, prov, moveTargets };
+const API = { AREA, counter, twoTurns, kissScan, spellFix, SKILLS, duDoanKichHoat, abs, modPow, anyInst, ongMult, hiddenOrder, revealHidden, HE, DANG, C, COLLECT, LOC, TURNS, HAND_MAX, SIDES, other, rnd, pick, mk, basePow, shown, boardCards, locOf, find, cap, space, power, locPower, lead, hurt, draw, destroy, discard, summon, revive, moveCard, transform, cost, canPlay, queuePlay, queueAct, queueMove, unqueue, canUnqueue, lastQueued, undoLast, queued, canActivate, moveRight, newGame, startTurn, beginReveal, doStep, beginEndTurn, stepEndTurn, finishEndTurn, endTurn, runTurn, outcome, finish, priority, clone, sideStats, evaluate, aiPlan, aiWantsSnap, aiWantsRetreat, themedDeck, randomDeck, REV, ACT, END, DESTROYED, DISCARDED, MOVED, PARTNER, ab, is, turns, endGame, toHand, questScan, prov, moveTargets };
 for (const fn of ["doStep", "stepEndTurn", "finishEndTurn", "endTurn", "startTurn", "revealHidden"]) { const f0 = API[fn]; API[fn] = function (G) { if (G.evs) { track(G); G.lsk = 0; const st = arguments[1]; G.cur = fn === "stepEndTurn" && st ? (st.uid || (st.li != null ? -(st.li + 1) : 0)) : 0; } const r = f0.apply(null, arguments); track(G); if (G.evs) G.cur = 0; return r; }; }
 API.cntOn = cntOn;
 if (typeof module !== "undefined" && module.exports) module.exports = API; else root.LT = API;
