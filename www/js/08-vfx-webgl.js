@@ -2832,6 +2832,10 @@ ${g(36, 36, 0)}${g(164, 36, 90)}${g(164, 164, 180)}${g(36, 164, 270)}${g(84, 33,
 
     hideDragArc();
 
+    /* gpu71h: cảm ứng không có "rê chuột" — nghiêng thẻ bàn/tay khi ngón tay hơi xê dịch làm Chrome Android đổi đích cú chạm
+       (click rơi vào .slot cha -> mở bảng chiến địa thay vì thẻ). Chỉ giữ hiệu ứng nghiêng cho chuột/bút; thẻ phóng lớn vẫn nghiêng. */
+    if (ev.pointerType === "touch" && ev.target && ev.target.closest && ev.target.closest("#hand, #board")) { clearHov(); return; }
+
     const card = ev.target && ev.target.closest
       ? ev.target.closest("#zoom .gc, #cardBody .gc, #pkBody .gc, #hand .hc:not(.no), #board .mc:not(.back)")
       : null;

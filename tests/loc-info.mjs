@@ -167,6 +167,35 @@ try {
     const r = await tapLoc(1); const r2 = await tapLoc(1);
     ok(r.open && !r2.open, "chạm lại cùng ô -> đóng bảng");
   }
+  /* 4b. gpu71h: bảng chiến địa CHỈ mở khi chạm ô chiến địa (.locw) — chạm thẻ (giữ ~150 ms, xê dịch 3 px như ngón tay thật) mở bảng THẺ,
+     chạm ô trống / vùng đặt thẻ (không chọn thẻ tay) không mở gì */
+  {
+    const cdp = await ctx.newCDPSession(page);
+    const touch = (type, x, y) => cdp.send("Input.dispatchTouchEvent", { type, touchPoints: type === "touchEnd" ? [] : [{ x, y, id: 1, radiusX: 10, radiusY: 10, force: 1 }] });
+    const ptap = async (p) => { await touch("touchStart", p.x, p.y); await page.waitForTimeout(75); await touch("touchMove", p.x + 3, p.y + 3); await page.waitForTimeout(75); await touch("touchEnd"); await page.waitForTimeout(350); };
+    const st = () => page.evaluate(() => ({ look: look ? look.kind + ":" + (look.kind === "card" ? look.uid : look.li) : "", lp: LOCP.li }));
+    const U = await page.evaluate(() => {
+      G.q.p.length = 0; sel = null; moveSel = null; look = null;
+      for (const L of G.locs) { L.cards.p.length = 0; L.cards.a.length = 0; }
+      const put = (id, side, li, rev) => { const c = E.mk(G, id, side); c.rev = rev; c.played = true; c.turn = 1; G.locs[li].cards[side].push(c); return c.uid; };
+      const o = { me: put("thachquai", "p", 0, true), mv: put("dahanh", "p", 1, true), foe: put("tunguyennu", "a", 1, true), fd: put("thachquai", "a", 2, false) };
+      render(); return o;
+    });
+    await page.waitForTimeout(500);
+    const ctrOf = (sel) => page.evaluate((sel) => { const r = document.querySelector(sel).getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; }, sel);
+    let good = 0;
+    for (const k of ["me", "mv", "foe"]) { await closeP(); await page.evaluate(() => { look = null; render(); }); await ptap(await ctrOf(`#board [data-mc="${U[k]}"]`)); const r = await st(); if (r.look === "card:" + U[k] && r.lp === -1) good++; else console.log("   ", k, JSON.stringify(r)); }
+    ok(good === 3, `chạm thẻ trên bàn (của mình / dời được / đối thủ) -> bảng thẻ, không mở bảng chiến địa (${good}/3)`);
+    await page.evaluate(() => { look = null; render(); }); await ptap(await ctrOf(`#board [data-mc="${U.fd}"]`));
+    ok((await st()).lp === -1, "chạm thẻ úp của đối thủ: không mở bảng chiến địa");
+    good = 0;
+    for (const li of [0, 1, 2]) for (const sd of ["me", "opp"]) { await page.evaluate(() => { look = null; sel = null; render(); }); await ptap(await ctrOf(`#board [data-lane="${li}"] .side.${sd} .slot:last-child`)); const r = await st(); if (r.look === "" && r.lp === -1) good++; else console.log("   ", li, sd, JSON.stringify(r)); }
+    ok(good === 6, `chạm ô trống (không chọn thẻ tay) -> không mở bảng chiến địa (${good}/6)`);
+    good = 0;
+    for (const li of [0, 1, 2]) { await closeP(); await ptap(await pt(li)); const r = await st(); if (r.look === "loc:" + li && r.lp === li) good++; else console.log("   ", li, JSON.stringify(r)); }
+    ok(good === 3, `chạm (giữ + xê dịch) ô chiến địa -> bảng chiến địa (${good}/3)`);
+    await closeP();
+  }
   /* 5. nút Bỏ qua */
   {
     await setup();

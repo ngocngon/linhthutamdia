@@ -899,8 +899,14 @@ function recordBoardOrigin(mc,uid){
 
 /* ---- sự kiện ---- */
 document.addEventListener("pointerdown",()=>{SFX.wake();if(window.BGM){if(G&&!$("lobby").classList.contains("on"))BGM.syncGame(G);else BGM.play("lobby");}if(G&&playing()&&!tArmed&&!document.querySelector(".ov.on,#lobby.on")){tArmed=true;tLast=0;}},{passive:true});
+/* gpu71h: thẻ dưới ngón tay lúc pointerdown — nếu trình duyệt (Chrome Android) giao click cho phần tử cha (.slot/.lane) vì thẻ đổi hình/được vẽ lại
+   giữa lúc chạm, vẫn nhận ra cú chạm là vào thẻ (không rơi xuống mở bảng chiến địa) */
+let bdTap=null;
+$("board").addEventListener("pointerdown",ev=>{const m=ev.target.closest("[data-mc]");bdTap=m?{uid:m.dataset.mc,x:ev.clientX,y:ev.clientY,t:Date.now()}:null;},true);
+function bdTapMc(ev){const b=bdTap;if(!b||Date.now()-b.t>1500||(ev.clientX-b.x)**2+(ev.clientY-b.y)**2>400)return null;
+  return document.querySelector(`#board [data-mc="${b.uid}"]`);}
 $("board").addEventListener("click",ev=>{
-  const mc=ev.target.closest("[data-mc]"),lane=ev.target.closest("[data-lane]");
+  const mc=ev.target.closest("[data-mc]")||(!ev.target.closest(".locw")&&bdTapMc(ev)),lane=(mc||ev.target).closest("[data-lane]");bdTap=null;
   if(!lane)return;const li=+lane.dataset.lane;
   if(moveSel&&playing()){
     const f=E.find(G,moveSel);
@@ -919,7 +925,9 @@ $("board").addEventListener("click",ev=>{
     window._lastPlayOrigin=null;
     sel=null;
   }
-  look=look&&look.kind==="loc"&&look.li===li?null:{kind:"loc",li};render();
+  /* gpu71h: bảng chiến địa CHỈ mở khi chạm đúng ô chiến địa (.locw); chạm ô trống / vùng đặt thẻ không mở (chỉ đóng bảng đang mở) */
+  if(ev.target.closest(".locw")){look=look&&look.kind==="loc"&&look.li===li?null:{kind:"loc",li};render();return;}
+  if(look){look=null;render();}
 });
 let drag=null,noClick=0,mvDrag=null;
 /* gpu71 (L1): lệnh dời của mình đang chờ (xếp trong lượt hoặc đã nộp, chưa tới bước dời) — chỉ phe mình (lệnh của đối thủ là thông tin ẩn) */
