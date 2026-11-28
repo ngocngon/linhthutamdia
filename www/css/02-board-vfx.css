@@ -771,6 +771,9 @@ body.rm .slot[data-vks]::after{display:none}
 body.rm .slot[data-vks]::before{opacity:.9}
 /* vfx55: năng lực Duy Trì phủ cả chiến địa — viền mờ thường trực quanh chiến địa (tĩnh, không tốn khung hình) */
 .lane[data-vko]{box-shadow:inset 0 0 0 1.5px color-mix(in srgb,var(--vko) 45%,transparent),0 0 14px color-mix(in srgb,var(--vko) 28%,transparent)}
+/* e72: Duy Trì chỉ tác động MỘT phía -> viền quanh đúng phía đó (data-vkz = p: phía mình .side.me, a: phía đối thủ .side.opp), không viền cả chiến địa */
+.lane[data-vko][data-vkz]{box-shadow:none}
+.lane[data-vkz="p"]>.side.me,.lane[data-vkz="a"]>.side.opp{border-radius:10px;box-shadow:inset 0 0 0 1.5px color-mix(in srgb,var(--vko) 45%,transparent),0 0 14px color-mix(in srgb,var(--vko) 28%,transparent)}
 /* vfx55: sóng phủ chiến địa — màn sáng tròn lan từ thẻ nguồn ra kín khung chiến địa (cả hai phía) + gợn sóng viền, màu hệ */
 .fxr.fxr-phu{overflow:hidden;border-radius:14px;z-index:38;opacity:0}
 .fxr-phu-s{position:absolute;inset:0;will-change:transform;transform:scale(.04);

@@ -423,6 +423,9 @@ const VKD_DK=["kiengiap","thuantuong","huyetdich","xacmay","diphapsu","songchuyn
         if (L && !L.gone) for (const s of ["p", "a"]) for (const c of L.cards[s]) { if (c0) break; if (c.rev && !c.sil && c.ab !== "da" && (VPHU[E.ab ? E.ab(c) : c.id] & 1)) c0 = c; }
         const want = c0 ? (c0.side === "p" ? "p" : "a") : "";
         if ((ln.dataset.vko || "") !== want) { if (want) ln.dataset.vko = want; else delete ln.dataset.vko; }
+        /* e72: viền Duy Trì chỉ quanh phía chịu tác động: data-vkz = "p" | "a" (một phía) | "" (cả chiến địa) */
+        const zs = c0 ? phuSides(c0.uid, E.ab ? E.ab(c0) : c0.id, { side: c0.side }) : null, wz = zs && zs.length === 1 ? zs[0] : "";
+        if ((ln.dataset.vkz || "") !== wz) { if (wz) ln.dataset.vkz = wz; else delete ln.dataset.vkz; }
         if (c0) { const cc = FXR.c1Id(E.ab ? E.ab(c0) : c0.id, "#ffd65a"); if (ln.style.getPropertyValue("--vko") !== cc) ln.style.setProperty("--vko", cc); }
       });
     } catch (e) {}
@@ -441,7 +444,11 @@ const VKD_DK=["kiengiap","thuantuong","huyetdich","xacmay","diphapsu","songchuyn
     const li = o.li != null ? o.li : f ? f.li : -1, id = o.id || idOf(uid);
     if (li < 0 || !id) return false;
     const ln = document.querySelector(`#board .lane[data-lane="${li}"]`); if (!ln) return false;
-    const R = ln.getBoundingClientRect(); if (R.width < 8) return false;
+    /* e72: CHỈ phủ phía bị tác động — o.ps (phía có thẻ thật sự bị tác động, từ sự kiện "area" của engine) > phạm vi LT.AREA / cờ VKD_PHU
+       (own = phía chủ thẻ, foe = phía đối thủ, both = cả khung chiến địa). "self" hoặc không ai bị tác động -> không phủ. */
+    const sz = phuSides(uid, id, o); if (!sz) return false;
+    const tgt = sz.length === 1 ? ln.querySelector(sz[0] === "p" ? ".side.me" : ".side.opp") || ln : ln;
+    const R = tgt.getBoundingClientRect(); if (R.width < 8) return false;
     const el = uid > 0 && document.querySelector(`#board [data-mc="${uid}"]`), er = el && el.getBoundingClientRect();
     const sx = er && er.height > 8 ? er.left + er.width / 2 : R.left + R.width / 2, sy = er && er.height > 8 ? er.top + er.height / 2 : R.top + R.height / 2;
     const c = cfg(id) || { c1: "#ffd65a", c2: "#ffffff", e: "sang" };
@@ -460,6 +467,17 @@ const VKD_DK=["kiengiap","thuantuong","huyetdich","xacmay","diphapsu","songchuyn
     return true;
   }
   phu = tm(phu);
+  /* e72: phía (["p"], ["a"], ["p","a"]) mà sóng phủ được phép phủ; null = không phủ */
+  function phuSides(uid, id, o) {
+    let own = null; try { const f = E.find(G, uid); own = f ? f.inst.side : null; } catch (e) {}
+    if (!own && o && o.side) own = o.side;
+    if (o && Array.isArray(o.ps)) return o.ps.length ? o.ps.slice() : null;
+    const A = (E.AREA && E.AREA[id]) || null, fl = VPHU[id];
+    const sc = A || (fl == null ? "both" : fl & 4 ? "own" : fl & 2 ? "foe" : "both");
+    if (sc === "self") return null;
+    if (!own || sc === "both") return ["p", "a"];
+    return [sc === "own" ? own : own === "p" ? "a" : "p"];
+  }
   /* nối vào nhịp hiệu ứng: kỹ năng Lật/Cuối Lượt (sự kiện "skill") của thẻ phủ -> sóng; thẻ Duy Trì phủ -> sóng khi lật (sự kiện "flip") */
   if (typeof playFxCore === "function") {
     const _pfc = playFxCore;
@@ -475,7 +493,10 @@ const VKD_DK=["kiengiap","thuantuong","huyetdich","xacmay","diphapsu","songchuyn
           if (isOn && !(fl & 1)) continue; if (isSk && (fl & 1)) continue;
           /* đọc khung chiến địa ở hẹn giờ sau (bố cục đã ổn định) — không ép tính bố cục ngay trong nhịp hiệu ứng (giữ đúng nhịp tiếng) */
           done.add(e.uid); const u = e.uid, li = (() => { try { const f = E.find(G, u); return f ? f.li : null; } catch (x) { return null; } })();
-          fxT(() => { try { phu(u, { li, id }); } catch (x) {} }, isOn ? 260 : 120);
+          const ar = isSk ? (evs || []).find(x => x && x.k === "area" && x.uid === u) : null; /* e72: phía thật sự bị tác động */
+          const po = ar ? { li: li != null ? li : ar.li, id, ps: ar.ps, side: ar.side } : { li, id };
+          if (ar && li == null && ar.li != null && ar.li >= 0) po.li = ar.li;
+          fxT(() => { try { phu(u, po); } catch (x) {} }, isOn ? 260 : 120);
         }
       } catch (e) {}
       return r;
